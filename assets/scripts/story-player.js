@@ -1,5 +1,34 @@
 'use strict';
 
+function storyStorageKey(name) {
+  return `school-story-${name}:${new URL(document.baseURI).pathname}`;
+}
+
+function readStoryPreference(name) {
+  try { return localStorage.getItem(storyStorageKey(name)); } catch { return null; }
+}
+
+function saveStoryPreference(name, value) {
+  try { localStorage.setItem(storyStorageKey(name), value); } catch {}
+}
+
+window.mountSchoolStoryIndex = function (main) {
+  const index = main.querySelector('.story-index');
+  let saved;
+  try { saved = JSON.parse(readStoryPreference('position')); } catch { return; }
+  if (!index || !saved || !Number.isInteger(saved.frame) || saved.frame < 0) return;
+  const chapter = [...index.querySelectorAll('.page-index a')]
+    .find(link => new URL(link.href).searchParams.get('id') === saved.chapter);
+  if (!chapter) return;
+  const target = new URL(chapter.href);
+  target.searchParams.set('frame', saved.frame);
+  const resume = document.createElement('a');
+  resume.className = 'button story-resume';
+  resume.href = target.href;
+  resume.textContent = `繼續上次觀看・${chapter.textContent}`;
+  index.querySelector('h1').after(resume);
+};
+
 function storyFrameImages(frame, steps, last, stage, scenes) {
   const paths = new Set(frame.image ? [frame.image] : []);
   for (const number of new Set([last, ...steps.flatMap(([from, to]) => [from, to])])) {
@@ -24,19 +53,23 @@ function loadStoryImage(images, path) {
   return images.get(path).ready;
 }
 
-window.prepareSchoolStory = async function (id, scenes) {
+window.prepareSchoolStory = async function (id, position, scenes) {
   const chapters = window.SCHOOL_STORY;
   const stage = window.SCHOOL_STORY_STAGE;
   if (!chapters?.length || !stage) throw new Error('Story data is missing');
   const chapter = chapters.find(entry => entry.id === id) || chapters[0];
-  const frame = chapter.frames[0];
+  const requested = Number(position);
+  const resume = position !== null && position !== '' && chapter.id === id &&
+    Number.isInteger(requested) && Boolean(chapter.frames[requested]);
+  const offset = resume ? requested : 0;
+  const frame = chapter.frames[offset];
   const [last, steps] = frame.stage;
   const images = new Map();
-  await Promise.all([...storyFrameImages(frame, steps, last, stage, scenes)].map(path => loadStoryImage(images, path)));
-  return images;
+  await Promise.all([...storyFrameImages(frame, resume ? [] : steps, last, stage, scenes)].map(path => loadStoryImage(images, path)));
+  return { images, chapter: chapter.id, offset, resume };
 };
 
-window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, images }) {
+window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepared }) {
   const chapters = window.SCHOOL_STORY;
   const stage = window.SCHOOL_STORY_STAGE;
   if (!chapters?.length || !stage) return;
@@ -50,7 +83,8 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
     days.get(chapter.day).push(chapter);
     playlist.push(...chapter.frames.map(frame => ({ frame, chapter: chapter.id })));
   }
-  const first = chapterStarts.get(id) ?? 0;
+  const { images, chapter, offset, resume } = prepared;
+  const first = chapterStarts.get(chapter) + offset;
 
   main.innerHTML = `<section class="story-player" aria-label="主線劇情">
     <header class="story-toolbar">
@@ -61,7 +95,8 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
         <option value="1">1x</option><option value="2">2x</option><option value="3">3x</option>
         <option value="instant">瞬間</option>
       </select></span>
-      <button type="button" class="button" data-close aria-label="關閉" title="關閉">×</button>
+      <button type="button" class="player-icon speaker-icon" data-story-music aria-label="劇情音樂" aria-pressed="false"></button>
+      <button type="button" class="player-icon" data-close aria-label="關閉" title="關閉"></button>
     </header>
     <div class="story-area">
       <div class="story-screen">
@@ -79,6 +114,7 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
         </div>
       </form>
     </dialog>
+    <audio preload="none"></audio>
   </section>`;
 
   const player = main.querySelector('.story-player');
@@ -92,6 +128,8 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
   const ending = screen.querySelector('.story-end');
   const picker = player.querySelector('[data-chapter]');
   const speed = player.querySelector('[data-speed]');
+  const audio = player.querySelector('audio');
+  const musicButton = player.querySelector('[data-story-music]');
   const talk = window.createSchoolTalk(screen, portrait, () => step(1));
   const abort = new AbortController();
   const sprites = stage.clips.map(clip => ({
@@ -104,6 +142,40 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
   let animation = 0;
   let shown = false;
   let toolbarTimer;
+  let cue;
+  let musicRequest = 0;
+  let musicEnabled = readStoryPreference('music') !== 'off';
+
+  function updateMusicButton() {
+    musicButton.setAttribute('aria-pressed', String(musicEnabled));
+    musicButton.title = musicEnabled ? '關閉劇情音樂' : '開啟劇情音樂';
+  }
+
+  function syncMusic(next) {
+    if (cue?.[2] !== next?.[2]) {
+      ++musicRequest;
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    cue = next;
+    if (!cue || !musicEnabled) {
+      ++musicRequest;
+      audio.pause();
+      return;
+    }
+    const [track, loop] = cue;
+    audio.loop = loop;
+    if (!audio.hasAttribute('src')) audio.src = `assets/audio/track-${String(track).padStart(2, '0')}.m4a`;
+    if (audio.paused && !audio.ended) {
+      const request = ++musicRequest;
+      audio.play().catch(error => {
+        if (request === musicRequest && error.name === 'NotAllowedError') {
+          musicEnabled = false;
+          updateMusicButton();
+        }
+      });
+    }
+  }
 
   function revealToolbar() {
     toolbar.classList.add('is-visible');
@@ -221,6 +293,7 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
     cancelAnimationFrame(animation);
     index = Math.max(0, Math.min(playlist.length - 1, target));
     const { frame, chapter } = playlist[index];
+    syncMusic(frame.music);
     const [last, script] = frame.stage;
     const steps = replay && speed.value !== 'instant' ? script : [];
     const autoTicks = backwards ? 0 : frame.autoTicks;
@@ -255,6 +328,7 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
         if (!shown) {
           ending.hidden = frame.kind !== 'end';
           if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards);
+          saveStoryPreference('position', JSON.stringify({ chapter, frame: index - chapterStarts.get(chapter) }));
           shown = true;
         }
         if (frame.kind === 'end') {
@@ -293,6 +367,13 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
   speed.addEventListener('change', () => {
     if (speed.value === 'instant' && !shown) seek(index, false);
   });
+  updateMusicButton();
+  musicButton.addEventListener('click', () => {
+    musicEnabled = !musicEnabled;
+    saveStoryPreference('music', musicEnabled ? 'on' : 'off');
+    updateMusicButton();
+    syncMusic(cue);
+  });
   player.querySelector('[data-close]').addEventListener('click', close);
   screen.addEventListener('click', () => step(1));
   player.addEventListener('pointermove', revealToolbar);
@@ -310,6 +391,7 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
   });
   window.addEventListener('keydown', event => {
     if (closeDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== 'Escape' && event.target instanceof HTMLSelectElement) return;
     switch (event.key) {
       case 'Escape': close(); break;
       case 'ArrowLeft': step(-1); break;
@@ -329,10 +411,11 @@ window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, ima
   resize.observe(screen);
   window.addEventListener('archive:navigate', () => {
     revision += 1;
+    syncMusic(undefined);
     cancelAnimationFrame(animation);
     clearTimeout(toolbarTimer);
     resize.disconnect();
     abort.abort();
   }, { once: true });
-  seek(first);
+  seek(first, !resume);
 };

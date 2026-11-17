@@ -40,7 +40,8 @@
     const section = sectionsByPath.get(directoryPath(target.pathname));
     if (!section) return null;
     const search = section === 'home' && target.searchParams.has('search');
-    return { section, category: search ? 'search' : section, id: target.searchParams.get(search ? 'search' : 'id') };
+    return { section, category: search ? 'search' : section,
+      id: target.searchParams.get(search ? 'search' : 'id'), frame: target.searchParams.get('frame') };
   }
 
   function scriptList(doc, id) {
@@ -138,7 +139,8 @@
     if (!isFile) target.pathname = directoryPath(target.pathname);
     main.setAttribute('aria-busy', 'true');
     try {
-      const usesReader = !['home', 'music'].includes(route.category);
+      const playingStory = route.category === 'story' && hasId(route.id);
+      const usesReader = playingStory || !['home', 'music', 'story'].includes(route.category);
       let [page, app] = await Promise.all([loadPage(route.section), usesReader ? loadReader() : null]);
       if (request !== revision) return;
       const redirect = app?.redirect(route.category, route.id);
@@ -154,7 +156,7 @@
       if (request !== revision) return;
       await Promise.all(page.scripts.filter(script => !script.hasAttribute('data-detail') || hasId(route.id)).map(loadScript));
       if (request !== revision) return;
-      const prepared = await app?.prepare(route.category, route.id);
+      const prepared = await app?.prepare(route.category, route.id, route.frame);
       if (request !== revision) return;
       if (target.href !== location.href && !updateAddress(target, mode !== 'push')) return;
       if (renderedAddress !== target.href) {
@@ -163,6 +165,7 @@
       }
       if (route.category !== 'story') returnFromStory = target.href;
       window.dispatchEvent(new Event('archive:navigate'));
+      window.suspendSchoolMusic?.(playingStory);
       document.body.dataset.page = route.category;
       skipLink.href = new URL('#content', target).href;
       const navLink = navLinks.get(route.section);
@@ -178,6 +181,7 @@
       }
       const title = app?.mount(route.category, route.id, prepared, () => navigateArchive(returnFromStory || href('home')));
       if (route.category === 'music') window.mountSchoolMusic(main);
+      if (route.category === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
       document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;
       if (mode !== 'initial') {
         window.scrollTo(0, mode === 'pop' ? (scrollPositions.get(target.href) ?? 0) : 0);

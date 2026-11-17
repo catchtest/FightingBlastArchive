@@ -24,6 +24,7 @@
       player.select(link.href);
     });
   };
+  window.suspendSchoolMusic = suspended => player?.suspend(suspended);
 
   function createPlayer(main, links) {
     const tracks = links.map(link => ({ url: link.href, title: link.querySelector('strong').textContent }));
@@ -33,7 +34,7 @@
     panel.innerHTML = `
       <header class="music-player-heading">
         <strong data-title aria-live="polite"></strong>
-        <button type="button" class="button music-icon" data-close aria-label="關閉播放器" title="關閉播放器">×</button>
+        <button type="button" class="player-icon" data-close aria-label="關閉播放器" title="關閉播放器"></button>
       </header>
       <div class="music-progress">
         <span data-elapsed>0:00</span>
@@ -42,17 +43,20 @@
       </div>
       <div class="music-controls">
         <div class="music-transport">
-          <button type="button" class="button music-icon" data-previous aria-label="上一首" title="上一首">◂◂</button>
-          <button type="button" class="button music-icon" data-toggle aria-label="播放" title="播放">▶</button>
-          <button type="button" class="button music-icon" data-stop aria-label="停止" title="停止">■</button>
-          <button type="button" class="button music-icon" data-next aria-label="下一首" title="下一首">▸▸</button>
+          <button type="button" class="player-icon" data-previous aria-label="上一首" title="上一首"></button>
+          <button type="button" class="player-icon" data-toggle aria-label="播放" title="播放"></button>
+          <button type="button" class="player-icon" data-stop aria-label="停止" title="停止"></button>
+          <button type="button" class="player-icon" data-next aria-label="下一首" title="下一首"></button>
         </div>
         <select data-mode aria-label="播放模式">
           <option value="loop">清單循環</option>
           <option value="single">單曲播放</option>
           <option value="shuffle">隨機播放</option>
         </select>
-        <label class="music-volume">音量 <input type="range" data-volume aria-label="音量" min="0" max="1" step="0.01" value="1"></label>
+        <div class="music-volume">
+          <button type="button" class="player-icon speaker-icon" data-mute aria-label="樂譜聲音" aria-pressed="true" title="靜音"></button>
+          <input type="range" data-volume aria-label="音量" min="0" max="1" step="0.01" value="1">
+        </div>
       </div>
       <p class="music-error" role="status" hidden></p>
       <audio preload="metadata"></audio>`;
@@ -63,15 +67,18 @@
     const toggle = control('toggle');
     const seek = control('seek');
     const mode = control('mode');
+    const mute = control('mute');
     const volume = control('volume');
     const volumeKey = `school-music-volume:${new URL(document.baseURI).pathname}`;
     let selected = -1;
     let playRequest = 0;
     let shuffle = [];
     let shuffleIndex = 0;
+    let suspended = false;
+    let resumeAfterStory = false;
 
     audio.volume = 0.5;
-    volume.parentElement.hidden = audio.volume !== 0.5;
+    volume.hidden = audio.volume !== 0.5;
     try { volume.value = localStorage.getItem(volumeKey) ?? '1'; } catch {}
     audio.volume = volume.valueAsNumber;
 
@@ -102,7 +109,7 @@
 
     function updatePlaying() {
       const playing = !audio.paused && !audio.ended;
-      toggle.textContent = playing ? '❚❚' : '▶';
+      toggle.toggleAttribute('data-playing', playing);
       toggle.title = playing ? '暫停' : '播放';
       toggle.setAttribute('aria-label', toggle.title);
     }
@@ -189,6 +196,11 @@
       audio.currentTime = seek.valueAsNumber;
       updateProgress();
     });
+    mute.addEventListener('click', () => {
+      audio.muted = !audio.muted;
+      mute.setAttribute('aria-pressed', String(!audio.muted));
+      mute.title = audio.muted ? '解除靜音' : '靜音';
+    });
     volume.addEventListener('input', () => {
       audio.volume = volume.valueAsNumber;
       try { localStorage.setItem(volumeKey, volume.value); } catch {}
@@ -217,6 +229,15 @@
         resetShuffle();
       },
       markCurrent,
+      suspend(next) {
+        if (suspended === next) return;
+        suspended = next;
+        if (suspended) {
+          resumeAfterStory = !audio.paused;
+          ++playRequest;
+          audio.pause();
+        } else if (resumeAfterStory) play();
+      },
     };
   }
 })();

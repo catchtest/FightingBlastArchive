@@ -1045,7 +1045,7 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   color: var(--deep);
   box-shadow: 2px 5px 14px #51442b38;
 }
-.music-player-heading, .music-controls, .music-transport, .music-progress, .music-volume:not([hidden]) {
+.music-player-heading, .music-controls, .music-transport, .music-progress, .music-volume {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -1056,21 +1056,48 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
 .music-progress { gap: 8px; margin: 3px 0 6px; }
 .music-progress span { min-width: 4ch; }
 .music-progress span:last-child { text-align: right; }
-.music-icon { width: 34px; min-height: 34px; padding: 0; }
-.music-player [data-close] { width: 32px; min-height: 32px; font-size: 1.25rem; flex: none; }
+.player-icon, .music-player select { border: 0; background: transparent; }
+:is(.player-icon, .music-player select):enabled:is(:hover, :focus-visible) { color: var(--rust); }
+.player-icon { display: grid; place-items: center; width: 34px; min-height: 34px; padding: 0; }
+.player-icon:disabled { opacity: .48; cursor: default; }
+.player-icon::before { content: ""; display: block; width: 16px; height: 16px; background: currentColor; forced-color-adjust: none; }
+.player-icon:is([data-previous], [data-next])::before { clip-path: path("M2 2 L12 8 L2 14 Z M12 2 H14 V14 H12 Z"); }
+.player-icon[data-previous]::before { transform: scaleX(-1); }
+.player-icon[data-toggle]::before { clip-path: path("M4 2 L14 8 L4 14 Z"); }
+.player-icon[data-toggle][data-playing]::before { clip-path: path("M3 2 H7 V14 H3 Z M9 2 H13 V14 H9 Z"); }
+.player-icon[data-stop]::before { clip-path: inset(2px); }
+.player-icon[data-close], .story-toolbar .player-icon { width: 32px; min-height: 32px; flex: none; }
+.player-icon[data-close]::before { clip-path: path("M3 1.5 L8 6.5 L13 1.5 L14.5 3 L9.5 8 L14.5 13 L13 14.5 L8 9.5 L3 14.5 L1.5 13 L6.5 8 L1.5 3 Z"); }
+.speaker-icon::before { clip-path: path("M1 5 H4 L8 2 V14 L4 11 H1 Z M10 5 Q14 8 10 11 V9.5 Q11.5 8 10 6.5 Z M12 3 Q18 8 12 13 V11.4 Q15.8 8 12 4.6 Z"); }
+.speaker-icon[aria-pressed="false"]::before { clip-path: path("M1 5 H4 L8 2 V14 L4 11 H1 Z M10 5 L12.5 7 L15 5 L16 6 L13.5 8 L16 10 L15 11 L12.5 9 L10 11 L9 10 L11.5 8 L9 6 Z"); }
 .music-player [data-mode] {
   min-height: 34px;
   padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--card);
   font-size: .875rem;
 }
 .music-player input { margin: 0; accent-color: var(--forest); cursor: pointer; }
 .music-progress input { flex: 1; min-width: 0; }
-.music-volume { font-size: .875rem; white-space: nowrap; }
 .music-volume input { width: 54px; }
 .music-error { margin-top: 6px; color: #843824; font-size: .875rem; }
+
+.story-index { max-width: 960px; color: var(--deep); }
+.story-index section { margin-top: 20px; }
+.story-index .page-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.story-index .page-index a {
+  display: block;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+.story-index .page-index a:is(:hover, :focus-visible) { color: var(--deep); background: var(--card); }
+.story-resume { margin-top: 12px; }
 
 .story-player {
   position: fixed;
@@ -1084,15 +1111,14 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
 }
 .story-toolbar {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0 max(0px, env(safe-area-inset-right)) auto auto;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, auto) auto auto;
+  grid-template-columns: minmax(0, auto) auto auto auto;
   align-items: center;
   gap: 8px;
   width: max-content;
   max-width: calc(100% - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right)));
-  margin-inline: auto;
   padding: max(10px, env(safe-area-inset-top)) 12px 10px;
   color: var(--deep);
   transform: translateY(calc(-100% - 8px));
@@ -1122,7 +1148,6 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   transform: rotate(45deg);
   pointer-events: none;
 }
-.story-toolbar .button { width: 32px; min-height: 32px; padding: 0; font-size: 1.2rem; }
 .story-close-dialog {
   width: min(320px, calc(100% - 32px));
   padding: 20px;

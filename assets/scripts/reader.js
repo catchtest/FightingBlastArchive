@@ -1045,8 +1045,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     return null;
   }
 
-  async function prepare(category, id) {
-    if (category === 'story') return window.prepareSchoolStory(id, sceneIndex);
+  async function prepare(category, id, frame) {
+    if (category === 'story') return window.prepareSchoolStory(id, frame, sceneIndex);
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
       const nextMap = new Image();
@@ -1068,7 +1068,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     } else if (category === 'story') {
       page = '劇情';
       window.renderSchoolStory({
-        main, id, scenes: sceneIndex, h, images: prepared,
+        main, scenes: sceneIndex, h, prepared,
         portrait: path => img(path),
         close: closeStory
       });
