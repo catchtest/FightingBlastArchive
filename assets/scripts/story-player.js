@@ -1,0 +1,338 @@
+'use strict';
+
+function storyFrameImages(frame, steps, last, stage, scenes) {
+  const paths = new Set(frame.image ? [frame.image] : []);
+  for (const number of new Set([last, ...steps.flatMap(([from, to]) => [from, to])])) {
+    const shot = stage.shots[number];
+    const map = shot[1] || scenes.get(shot[0])?.image;
+    if (map) paths.add(map);
+    for (const [, clip] of shot[3]) {
+      for (const [rect] of stage.clips[clip]) {
+        if (rect) paths.add(stage.sheets[rect[0]].image);
+      }
+    }
+  }
+  return paths;
+}
+
+function loadStoryImage(images, path) {
+  if (!images.has(path)) {
+    const image = new Image();
+    image.src = path;
+    images.set(path, { image, ready: image.decode().catch(() => {}) });
+  }
+  return images.get(path).ready;
+}
+
+window.prepareSchoolStory = async function (id, scenes) {
+  const chapters = window.SCHOOL_STORY;
+  const stage = window.SCHOOL_STORY_STAGE;
+  if (!chapters?.length || !stage) throw new Error('Story data is missing');
+  const chapter = chapters.find(entry => entry.id === id) || chapters[0];
+  const frame = chapter.frames[0];
+  const [last, steps] = frame.stage;
+  const images = new Map();
+  await Promise.all([...storyFrameImages(frame, steps, last, stage, scenes)].map(path => loadStoryImage(images, path)));
+  return images;
+};
+
+window.renderSchoolStory = function ({ main, id, scenes, h, portrait, close, images }) {
+  const chapters = window.SCHOOL_STORY;
+  const stage = window.SCHOOL_STORY_STAGE;
+  if (!chapters?.length || !stage) return;
+
+  const playlist = [];
+  const chapterStarts = new Map();
+  const days = new Map();
+  for (const chapter of chapters) {
+    chapterStarts.set(chapter.id, playlist.length);
+    if (!days.has(chapter.day)) days.set(chapter.day, []);
+    days.get(chapter.day).push(chapter);
+    playlist.push(...chapter.frames.map(frame => ({ frame, chapter: chapter.id })));
+  }
+  const first = chapterStarts.get(id) ?? 0;
+
+  main.innerHTML = `<section class="story-player" aria-label="主線劇情">
+    <header class="story-toolbar">
+      <span class="story-select"><select data-chapter aria-label="章節">${[...days].map(([day, entries]) =>
+        `<optgroup label="${h(day)}">${entries.map(chapter =>
+          `<option value="${h(chapter.id)}">${h(chapter.title)}</option>`).join('')}</optgroup>`).join('')}</select></span>
+      <span class="story-select"><select data-speed aria-label="播放速度">
+        <option value="1">1x</option><option value="2">2x</option><option value="3">3x</option>
+        <option value="instant">瞬間</option>
+      </select></span>
+      <button type="button" class="button" data-close aria-label="關閉" title="關閉">×</button>
+    </header>
+    <div class="story-area">
+      <div class="story-screen">
+        <canvas width="320" height="200" aria-label="遊戲場景"></canvas>
+        <div class="story-layers" aria-hidden="true"><div class="story-light" hidden></div></div>
+        <p class="story-end" hidden>THE END</p>
+      </div>
+    </div>
+    <dialog class="story-close-dialog" aria-labelledby="story-close-title">
+      <form method="dialog">
+        <h2 id="story-close-title">要關閉劇情嗎？</h2>
+        <div class="story-close-actions">
+          <button type="submit" value="continue" class="button" autofocus>繼續播放</button>
+          <button type="submit" value="close" class="button button-primary">關閉劇情</button>
+        </div>
+      </form>
+    </dialog>
+  </section>`;
+
+  const player = main.querySelector('.story-player');
+  const toolbar = player.querySelector('.story-toolbar');
+  const closeDialog = player.querySelector('.story-close-dialog');
+  const screen = player.querySelector('.story-screen');
+  const canvas = screen.querySelector('canvas');
+  const context = canvas.getContext('2d', { alpha: false });
+  const layers = screen.querySelector('.story-layers');
+  const light = screen.querySelector('.story-light');
+  const ending = screen.querySelector('.story-end');
+  const picker = player.querySelector('[data-chapter]');
+  const speed = player.querySelector('[data-speed]');
+  const talk = window.createSchoolTalk(screen, portrait, () => step(1));
+  const abort = new AbortController();
+  const sprites = stage.clips.map(clip => ({
+    frames: clip, ticks: clip.reduce((sum, frame) => sum + frame[3], 0)
+  }));
+  const spriteNodes = new Map();
+  const width = canvas.width, height = canvas.height;
+  let index = first;
+  let revision = 0;
+  let animation = 0;
+  let shown = false;
+  let toolbarTimer;
+
+  function revealToolbar() {
+    toolbar.classList.add('is-visible');
+    clearTimeout(toolbarTimer);
+    toolbarTimer = setTimeout(() => toolbar.classList.remove('is-visible'), 2000);
+  }
+
+  function drawable(path) {
+    const image = images.get(path)?.image;
+    return image?.complete && image.naturalWidth ? image : null;
+  }
+
+  function background(shot) {
+    return shot[1] || scenes.get(shot[0])?.image;
+  }
+
+  function prepare(frame, steps, last) {
+    const paths = storyFrameImages(frame, steps, last, stage, scenes);
+    const atlases = stage.sheets.map(sheet => sheet.image);
+    for (const path of images.keys()) {
+      if (!paths.has(path) && !atlases.includes(path)) images.delete(path);
+    }
+    return Promise.all([...paths].map(path => loadStoryImage(images, path)));
+  }
+
+  function spriteFrame(clip, tick, loop) {
+    const { frames, ticks } = sprites[clip];
+    let age = loop ? Math.max(0, tick) % ticks : Math.min(Math.max(0, tick), ticks - 1);
+    for (const frame of frames) {
+      if (age < frame[3]) return frame;
+      age -= frame[3];
+    }
+    return frames.at(-1);
+  }
+
+  function drawSprites(actors, x, y, clock, lightDepth = Infinity) {
+    const visible = new Set();
+    for (const [order, [slot, clip, ax, ay, depth, start, loop]] of actors.entries()) {
+      const [rect, ox, oy] = spriteFrame(clip, clock - start, loop);
+      if (!rect) continue;
+      const [sheet, sx, sy, width, height] = rect;
+      const left = Math.round(ax + ox - x), top = Math.round(ay + oy - y);
+      visible.add(slot);
+      let node = spriteNodes.get(slot);
+      if (!node) {
+        const element = document.createElement('span');
+        element.className = 'story-sprite';
+        element.dataset.slot = slot;
+        layers.append(element);
+        node = { element };
+        spriteNodes.set(slot, node);
+      }
+      const zIndex = order + (depth > lightDepth ? 1 : 0);
+      const style = `left:${left}px;top:${top}px;z-index:${zIndex};width:${width}px;height:${height}px;` +
+        `background-position:-${sx}px -${sy}px;background-image:url("${stage.sheets[sheet].image}")`;
+      if (node.style !== style) {
+        node.style = style;
+        node.element.style.cssText = style;
+      }
+    }
+    for (const [slot, node] of spriteNodes) {
+      if (visible.has(slot)) continue;
+      node.element.remove();
+      spriteNodes.delete(slot);
+    }
+  }
+
+  function blend(a, b, fraction) {
+    return a + (b - a) * fraction;
+  }
+
+  function paint(from, to, fraction, clock, art) {
+    context.fillStyle = '#000';
+    context.fillRect(0, 0, width, height);
+    context.imageSmoothingEnabled = false;
+    if (art) {
+      drawSprites([]);
+      light.hidden = true;
+      const cinematic = drawable(art);
+      if (cinematic) context.drawImage(cinematic, 0, 0, width, height);
+      return;
+    }
+    const map = drawable(background(from));
+    let x = Math.round(blend(from[2][0], to[2][0], fraction));
+    let y = Math.round(blend(from[2][1], to[2][1], fraction));
+    if (map) {
+      if (map.naturalWidth < width) x = Math.round((map.naturalWidth - width) / 2);
+      else x = Math.max(0, Math.min(map.naturalWidth - width, x));
+      if (map.naturalHeight < height) y = Math.round((map.naturalHeight - height) / 2);
+      else y = Math.max(0, Math.min(map.naturalHeight - height, y));
+      context.drawImage(map, -x, -y);
+    }
+    const destinations = new Map(to[3].map(actor => [actor[0], actor]));
+    const origins = new Map(from[3].map(actor => [actor[0], actor]));
+    for (const [slot, actor] of destinations) {
+      if (!origins.has(slot)) origins.set(slot, actor);
+    }
+    const actors = [...origins.values()].map(actor => {
+      const target = destinations.get(actor[0]) || actor;
+      return [actor[0], target[1], blend(actor[2], target[2], fraction), blend(actor[3], target[3], fraction),
+        blend(actor[4], target[4], fraction), actor[5], actor[6]];
+    }).sort((left, right) => left[4] - right[4]);
+    const [red, green, blue, opacity] = from[4].slice(0, 4).map((channel, axis) => blend(channel, to[4][axis], fraction));
+    const lightDepth = from[4][4] ?? to[4][4] ?? Infinity;
+    drawSprites(actors, x, y, clock, lightDepth);
+    light.hidden = opacity <= 0;
+    if (opacity > 0) {
+      light.style.zIndex = actors.filter(actor => actor[4] <= lightDepth).length;
+      light.style.backgroundColor = `rgb(${red}% ${green}% ${blue}% / ${opacity / 16})`;
+    }
+  }
+
+  async function seek(target, replay = true, backwards = false) {
+    const request = ++revision;
+    cancelAnimationFrame(animation);
+    index = Math.max(0, Math.min(playlist.length - 1, target));
+    const { frame, chapter } = playlist[index];
+    const [last, script] = frame.stage;
+    const steps = replay && speed.value !== 'instant' ? script : [];
+    const autoTicks = backwards ? 0 : frame.autoTicks;
+    picker.value = chapter;
+    ending.hidden = true;
+    talk.show(null);
+    shown = false;
+    await prepare(frame, steps, last);
+    if (request !== revision) return;
+
+    const final = stage.shots[last];
+    let stamp, elapsed = 0, completed = 0, current = 0, lastTick = -1;
+    function draw(now) {
+      if (request !== revision) return;
+      if (stamp !== undefined && speed.value !== 'instant') elapsed += (now - stamp) * Number(speed.value) / 33;
+      stamp = now;
+      const tick = Math.floor(elapsed);
+      if (tick === lastTick && speed.value !== 'instant') {
+        animation = requestAnimationFrame(draw);
+        return;
+      }
+      lastTick = tick;
+      while (steps[current] && tick >= completed + steps[current][2]) {
+        completed += steps[current][2];
+        current += 1;
+      }
+      if (speed.value !== 'instant' && steps[current]) {
+        const [from, to, duration] = steps[current];
+        const local = tick - completed;
+        paint(stage.shots[from], stage.shots[to], local / duration, stage.shots[from][5] + local);
+      } else {
+        if (!shown) {
+          ending.hidden = frame.kind !== 'end';
+          if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards);
+          shown = true;
+        }
+        if (frame.kind === 'end') {
+          drawSprites([]);
+          light.hidden = true;
+          context.fillStyle = '#000';
+          context.fillRect(0, 0, width, height);
+          return;
+        }
+        paint(final, final, 0, final[5] + Math.max(0, tick - completed),
+          frame.kind === 'art' ? frame.image : '');
+        const auto = autoTicks && speed.value !== 'instant';
+        if (auto && !closeDialog.open && tick >= completed + autoTicks) {
+          step(1);
+          return;
+        }
+        if (frame.kind === 'art' || speed.value === 'instant' ||
+            (!auto && !final[3].some(actor => sprites[actor[1]].frames.length > 1))) return;
+      }
+      animation = requestAnimationFrame(draw);
+    }
+    draw(performance.now());
+  }
+
+  function step(direction) {
+    if (!shown && direction > 0) {
+      seek(index, false);
+      return;
+    }
+    if (shown && talk.turn(direction, speed.value === 'instant')) return;
+    if (index + direction < 0 || index + direction >= playlist.length) return;
+    seek(index + direction, direction > 0, direction < 0);
+  }
+
+  picker.addEventListener('change', () => seek(chapterStarts.get(picker.value)));
+  speed.addEventListener('change', () => {
+    if (speed.value === 'instant' && !shown) seek(index, false);
+  });
+  player.querySelector('[data-close]').addEventListener('click', close);
+  screen.addEventListener('click', () => step(1));
+  player.addEventListener('pointermove', revealToolbar);
+  player.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') revealToolbar();
+  });
+  player.addEventListener('contextmenu', event => {
+    event.preventDefault();
+    if (closeDialog.open) return;
+    closeDialog.returnValue = '';
+    closeDialog.showModal();
+  });
+  closeDialog.addEventListener('close', () => {
+    if (closeDialog.returnValue === 'close') close();
+  });
+  window.addEventListener('keydown', event => {
+    if (closeDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    switch (event.key) {
+      case 'Escape': close(); break;
+      case 'ArrowLeft': step(-1); break;
+      case 'ArrowRight': step(1); break;
+      case 'Home': seek(0); break;
+      case 'End': seek(playlist.length - 1, false); break;
+      default: return;
+    }
+    event.preventDefault();
+  }, { signal: abort.signal });
+  function sizeStage() {
+    layers.style.setProperty('--story-scale', String(screen.clientWidth / width));
+    talk.resize();
+  }
+  sizeStage();
+  const resize = new ResizeObserver(sizeStage);
+  resize.observe(screen);
+  window.addEventListener('archive:navigate', () => {
+    revision += 1;
+    cancelAnimationFrame(animation);
+    clearTimeout(toolbarTimer);
+    resize.disconnect();
+    abort.abort();
+  }, { once: true });
+  seek(first);
+};

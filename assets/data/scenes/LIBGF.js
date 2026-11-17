@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["LIBGF"] = {"lines":[["高天翔","『....這門上鎖了。』",[0,1738,782,154,187]]],"conversations":[{"title":"高天翔：....這門上鎖了。","group":"進入觸發區時","lines":[0],"periods":[[]],"id":"dialogue-1"}],"npcs":[],"objects":[]};

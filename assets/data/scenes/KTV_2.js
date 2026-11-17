@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["KTV_2"] = {"lines":[["女服務生","『歡迎光臨，要唱歌嗎？』",null],["高天翔","『啊，沒有，只是來看看。』",[0,0,200,198,195]]],"conversations":[{"title":"女服務生：歡迎光臨，要唱歌嗎？","group":"人物交談","lines":[0,1],"periods":[[]],"id":"dialogue-1"}],"npcs":[{"x":5,"y":5,"name":"KTV服務女","rect":[1,182,606,25,38],"offset":[-10,-18],"conversations":[0],"periods":[[]]}],"objects":[]};

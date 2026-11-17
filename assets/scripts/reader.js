@@ -1,0 +1,1116 @@
+'use strict';
+
+window.createArchiveReader = function ({ main, href, navigateArchive }) {
+
+  const archive = window.ARCHIVE;
+  const spriteData = window.SCHOOL_SPRITES || {};
+  const sceneSprites = window.SCHOOL_SCENES = Object.create(null);
+  const spriteScenes = new Set(spriteData.sceneIds || []);
+  const sceneLoads = new Map();
+  const iconPaths = {
+    story: '<path d="M4 4h16v16H4z M10 8l6 4-6 4z"/>',
+    maps: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"/>',
+    characters: '<circle cx="12" cy="8" r="3.4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2Z"/>',
+    enemies: '<path d="m5 4 14 14 M4 8V4h4 M16 20l4-4 M19 4 5 18 M20 8V4h-4 M8 20l-4-4"/>',
+    items: '<path d="M4 7h16v13H4z M8 7V4h8v3 M4 12h16 M10 12v3h4v-3"/>',
+    skills: '<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
+    gallery: '<rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-5 4 3 4-6 4 5"/>'
+  };
+  const topics = [
+    { key: 'maps', name: '地圖' },
+    { key: 'characters', name: '主角' },
+    { key: 'enemies', name: '敵人' },
+    { key: 'items', name: '道具' },
+    { key: 'skills', name: '必殺技' },
+    { key: 'gallery', name: '圖片集' }
+  ];
+
+  const byTopic = new Map(topics.map(topic => [topic.key, topic]));
+  const first = new Intl.NumberFormat('zh-TW');
+  const number = value => first.format(Number(value) || 0);
+  const h = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+  const list = value => Array.isArray(value) ? value : [];
+  const defined = value => value !== null && value !== undefined && value !== '';
+  const skillPower = value => !defined(value) || Number(value) === 0 ? '—' : value;
+  const local = value => typeof value === 'string' && value && !/^(?:[A-Za-z][\w+.-]*:|[/\\])|(?:^|[/\\])\.\.(?:[/\\]|$)/.test(value) ? value : '';
+  const ic = (key, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[key] || iconPaths.maps}</svg>`;
+  const link = (section, id, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${href(section, id)}">${h(label)}</a>`;
+  const tag = text => `<span class="tag">${h(text)}</span>`;
+  const notice = message => `<p class="notice">${h(message)}</p>`;
+  const titleOf = record => record?.title || record?.displayName || record?.label || record?.name || '未命名';
+  const collection = value => new Map(list(value).map(record => [String(record.id), record]));
+  const normalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('zh-TW');
+  const searchTerms = value => normalize(value).trim().split(/\s+/).filter(Boolean);
+  const mapZoomModes = ['1', '2', '3', 'fit', 'window'];
+  let mapZoom = '2';
+  const mapPeriodKey = `school-map-period:${new URL(document.baseURI).pathname}`;
+  let mapPeriod = '';
+  try {
+    const saved = sessionStorage.getItem('school-map-zoom');
+    if (mapZoomModes.includes(saved)) mapZoom = saved;
+    mapPeriod = sessionStorage.getItem(mapPeriodKey) || '';
+  } catch { /* Local files may not allow browser storage. */ }
+
+  const scenes = list(archive.scenes);
+  const people = list(archive.people);
+  const enemies = list(archive.enemies);
+  const items = list(archive.items);
+  const skills = list(archive.skills);
+  const actors = collection(archive.combatRecords || enemies);
+  const sceneIndex = collection(scenes);
+  const personIndex = collection(people);
+  const enemyIndex = collection(enemies);
+  const itemIndex = collection(items);
+  const skillIndex = collection(skills);
+  const party = people.filter(isRecruitable);
+  const partySkills = new Map();
+  party.forEach((person, owner) => {
+    for (const entry of list(person.learnedSkills)) {
+      const id = String(entry.id);
+      if (!partySkills.has(id)) partySkills.set(id, { owner, entry });
+    }
+  });
+  const enemySkillOwners = new Map();
+  enemies.forEach((enemy, owner) => {
+    for (const skill of list(enemy.skills)) {
+      const id = String(skill);
+      if (!enemySkillOwners.has(id)) enemySkillOwners.set(id, owner);
+    }
+  });
+  const skillTypeOrder = ['打擊', '斬擊', '突進', '亂舞', '能量', '補血', '輔助', 'ＨＰ吸收', 'ＴＰ吸收'];
+  const skillRanks = new Map(skills.map(skill => {
+    const id = String(skill.id);
+    const learned = partySkills.get(id);
+    const enemy = enemySkillOwners.get(id);
+    const threshold = Math.min(...list(learned?.entry.sources).map(source => source.kind === '初始習得' ? 0 : Number(source.spirit ?? Infinity)));
+    return [id, [learned ? 0 : enemy !== undefined ? 1 : 2, learned?.owner ?? enemy ?? 999,
+      skillTypeOrder.indexOf(skill.fields?.['必殺技屬性']), threshold, Number(skill.fields?.['威力']) || 0, Number(skill.id)]];
+  }));
+  function compareSkills(a, b) {
+    const left = skillRanks.get(String(a.id)), right = skillRanks.get(String(b.id));
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return left[i] < right[i] ? -1 : 1;
+    return 0;
+  }
+  const itemOrder = new Map(['武器', '防具', '飾物'].map((kind, index) => [kind, index]));
+  const catalogs = { maps: scenes, characters: party, enemies,
+    items: [...items].sort((a, b) => (itemOrder.get(a.fields?.['裝備種類']) ?? 3) - (itemOrder.get(b.fields?.['裝備種類']) ?? 3)),
+    skills: [...skills].sort(compareSkills),
+    gallery: people.filter(person => portraitImages(person).length) };
+  const indexes = { maps: sceneIndex, characters: personIndex, enemies: enemyIndex, items: itemIndex, skills: skillIndex };
+  const campus = sceneIndex.get(String(archive.featured?.scene)) || scenes.find(scene => scene.image);
+
+  function heading(title, additional = '') {
+    return `<header class="page-heading compact-heading"><h1>${h(title)}</h1>
+      ${additional ? `<p class="page-meta">${additional}</p>` : ''}</header>`;
+  }
+
+  function sheetFor(rect) {
+    const [index, x, y, width, height] = list(rect);
+    const sheet = spriteData.sheets?.[index];
+    if (!sheet || !local(sheet.image) || ![index, x, y, width, height].every(Number.isInteger) ||
+        index < 0 || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+        x + width > sheet.width || y + height > sheet.height) return null;
+    return sheet;
+  }
+
+  function sprite(rect, label = '', scale = 1) {
+    const sheet = sheetFor(rect);
+    if (!sheet) return '';
+    const [, x, y, width, height] = rect;
+    const factor = Number.isFinite(scale) && scale > 0 && scale <= 3 ? scale : 1;
+    const url = new URL(sheet.image, document.baseURI).href.replace(/["\\]/g, '\\$&');
+    const style = [
+      `--sprite-width:${width}px`, `--sprite-height:${height}px`,
+      `--sprite-x:${-x}px`, `--sprite-y:${-y}px`,
+      `--sheet-width:${sheet.width}px`, `--sheet-height:${sheet.height}px`,
+      `--sprite-image:url("${url}")`, `--sprite-default-scale:${factor}`
+    ].join(';');
+    return `<span class="pixel-sprite"${label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"'} style="${h(style)}"></span>`;
+  }
+
+  function img(src, alt = '', options = '', allowSprite = true) {
+    const safe = local(src);
+    if (!safe) return '';
+    const packed = allowSprite && sprite(spriteData.images?.[safe], alt);
+    return packed || `<img src="${h(safe)}" alt="${h(alt)}" ${options}>`;
+  }
+
+  // Original SVG symbols for the archive, separate from the game's pixel art.
+  const statusPaths = {
+    '出血': '<path d="M12 3c-2 3-6 7-6 11a6 6 0 0 0 12 0c0-4-4-8-6-11Z"/><path d="M9 14a3 3 0 0 0 3 3"/>',
+    '麻痺': '<path d="m13 2-8 12h6l-1 8 9-13h-6z"/>',
+    '震驚': '<circle cx="12" cy="13" r="7"/><path d="M12 9v5m0 3h.01M4 3l2 2m12 0 2-2M12 2v1"/>',
+    '混亂': '<path d="M12 12c0-3-5-3-5 0 0 5 10 5 10-1 0-8-15-8-15 1 0 7 10 11 17 6m-3 0h3v3"/>',
+    '吸血': '<path d="M14 3c-1.5 2.5-5 6-5 10a5 5 0 0 0 10 0c0-4-3.5-7.5-5-10ZM2 18h9m-3-3 3 3-3 3"/>',
+    '輔助': '<path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM12 8v8m-4-4h8"/>'
+  };
+  const genderPaths = {
+    '男': '<circle cx="9" cy="15" r="6"/><path d="m13.3 10.7 7-7M15 3h6v6"/>',
+    '女': '<circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/>',
+    '無': '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>'
+  };
+  const attributePaths = {
+    '打擊': '<path d="m5 4 6 2-2 7-6-2zM8 13l5 8m1-13 3-4m0 8 5-1m-5 5 4 3"/>',
+    '斬擊': '<path d="m5 19 3-3m0-5 5 5m-3-3L18 3l3 1-1 3-10 8M3 21l3-1-2-2z"/>',
+    '突進': '<path d="M3 8h7M2 12h6m-5 4h7m3-12 9 8-9 8 3-8z"/>',
+    '亂舞': '<path d="M3 7c10-9 21 2 10 6S2 22 20 17M5 3 3 7l5 1m8 6 4 3-2 4"/>',
+    '能量': '<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3zM18 3l3 3M3 18l3 3"/>',
+    '補血': '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+    '輔助': statusPaths['輔助'],
+    'ＨＰ吸收': '<path d="M15 3c-2 3-5 6-5 10a5 5 0 0 0 10 0c0-4-3-7-5-10ZM2 19h9m-3-3 3 3-3 3"/>',
+    'ＴＰ吸收': '<path d="m16 2-7 11h6l-1 7 8-12h-6zM2 19h8m-3-3 3 3-3 3"/>'
+  };
+  function symbolIcon(path, kind) {
+    return path ? `<svg class="inline-symbol ${kind}-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>` : '';
+  }
+  const statusIcon = name => symbolIcon(statusPaths[name], 'status');
+  const genderIcon = name => symbolIcon(genderPaths[name === '無性別' ? '無' : name], 'gender');
+  const genderLabel = name => `<span class="icon-label" data-gender="${h(name === '無性別' ? '無' : name)}">${genderIcon(name)}<span>${h(name)}</span></span>`;
+  const attributeIcon = name => symbolIcon(attributePaths[name], 'attribute');
+  const attributeLabel = name => `<span class="icon-label">${attributeIcon(name)}<span>${h(name)}</span></span>`;
+  function itemUseLabel(value) {
+    if (['補血', '補TP', '全回復', '回復', '輔助'].includes(value)) return '治療';
+    if (value === '能量') return '攻擊';
+    if (!defined(value) || ['無', '無作用', '啟動事件'].includes(value)) return '劇情';
+    return value;
+  }
+
+  function itemCategory(record) {
+    return visibleValue(record.fields?.['裝備種類']) || itemUseLabel(record.fields?.['使用屬性']);
+  }
+
+  function sceneLink(id, className = '') {
+    const scene = sceneIndex.get(String(id));
+    return scene ? link('maps', id, titleOf(scene), className) : '';
+  }
+
+  function actorLink(id) {
+    const actor = actors.get(String(id));
+    if (!actor) return '';
+    if (enemyIndex.has(String(id))) return link('enemies', id, actor.name, 'chip');
+    if (isRecruitable(personIndex.get(String(actor.person)))) return link('characters', actor.person, actor.name, 'chip');
+    return tag(actor.name);
+  }
+
+  function recordLinks(section, ids, index) {
+    return list(ids).map(id => {
+      const record = index.get(String(id));
+      return record ? link(section, id, titleOf(record), 'chip') : '';
+    }).join(' ');
+  }
+
+  function fields(data, omit = []) {
+    const entries = Object.entries(data || {}).filter(([label, value]) => !omit.includes(label) && defined(value));
+    if (!entries.length) return '';
+    return `<dl class="attributes">${entries.map(([label, value]) => {
+      const text = Array.isArray(value) ? value.join('、') : String(value);
+      const wide = text.includes('\n') || text.length > 50;
+      return `<div class="attribute${wide ? ' attribute-wide' : ''}"><dt>${h(label)}</dt><dd>${label === '性別' ? genderLabel(text) : label.endsWith('屬性') ? attributeLabel(text) : h(text)}</dd></div>`;
+    }).join('')}</dl>`;
+  }
+
+
+
+  function table(headers, rows, showHeader = true) {
+    if (!rows.length) return '';
+    const heading = showHeader ? `<thead><tr>${headers.map(name => `<th scope="col">${h(name)}</th>`).join('')}</tr></thead>` :
+      `<caption class="visually-hidden">${headers.map(h).join('、')}</caption><colgroup><col class="sheet-label"><col></colgroup>`;
+    return `<table class="sheet">${heading}
+      <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+
+  function media(src, alt, caption = '') {
+    if (sheetFor(spriteData.images?.[src])) return `<figure><div class="media-frame">${img(src, alt)}</div>${caption ? `<figcaption class="media-caption">${h(caption)}</figcaption>` : ''}</figure>`;
+    return local(src) ? `<figure><div class="media-frame"><a href="${h(src)}" target="_blank" rel="noopener" aria-label="${h(`開啟原圖 ${alt}`)}">${img(src, alt, 'loading="lazy" decoding="async"')}</a></div>${caption ? `<figcaption class="media-caption">${h(caption)}</figcaption>` : ''}</figure>` : '';
+  }
+
+  function card(section, record) {
+    const title = titleOf(record);
+    const image = record.image || record.portrait || record.sprite;
+    const rect = spriteData.images?.[image];
+    const art = sheetFor(rect) ?
+      sprite(rect, '', Math.min(1, 112 / rect[3], 128 / rect[4])) :
+      img(image, '', 'loading="lazy" decoding="async"');
+    return `<a class="record-card record-card--${section}" href="${href(section, record.id)}">
+      <div class="record-visual">
+        ${art || ic(section, 29)}
+      </div><div class="record-copy"><b>${h(title)}</b>${record.kind && section !== 'enemies' ? `<div class="record-meta">${h(record.kind)}</div>` : ''}</div></a>`;
+  }
+
+
+  function visibleValue(value) {
+    return defined(value) && value !== '無' ? value : '';
+  }
+
+  function dropCell(record, values) {
+    const item = itemIndex.get(String(record.drop));
+    if (!item || !(Number(values['得到率']) > 0)) return '';
+    return `${link('items', item.id, item.name)}<small class="drop-rate">(${h(values['得到率'])}%)</small>`;
+  }
+
+  function enemySkills(record) {
+    const links = list(record.skills).map(id => skillIndex.get(String(id))).filter(Boolean)
+      .map(skill => link('skills', skill.id, skill.name));
+    return links.length ? `<span class="enemy-skill-links">${links.join('')}</span>` : '';
+  }
+
+  function signedValue(value) {
+    const stat = Number(value);
+    return stat > 0 ? '+' + value : stat < 0 ? value : '';
+  }
+
+  function isRecruitable(record) {
+    return record?.kind === '主角隊伍' || list(record?.recruitment).length > 0;
+  }
+
+  const recordColumns = {
+    enemies: [
+      ['性別', 'gender', (_, values) => values['性別'] === '無' ? '無性別' : values['性別']],
+      ['HP', 'number', (_, values) => values.MHP ?? values.HP],
+      ['TP', 'number', (_, values) => values.MTP ?? values.TP],
+      ['攻擊', 'number', (_, values) => values['攻擊力']],
+      ['防禦', 'number', (_, values) => values['防禦力']],
+      ['精神', 'number', (_, values) => values['精神力']],
+      ['速度', 'number', (_, values) => values['速度']],
+      ['經驗', 'number', (_, values) => values['得到經驗']],
+      ['掉落物', 'drop', dropCell],
+      ['技能', 'skills', enemySkills]
+    ],
+    items: [
+      ['類別', 'text', itemCategory],
+      ['攻擊', 'number', (_, values) => signedValue(values['攻擊力'])],
+      ['防禦', 'number', (_, values) => signedValue(values['防禦力'])],
+      ['精神', 'number', (_, values) => signedValue(values['精神力'])],
+      ['速度', 'number', (_, values) => signedValue(values['速度'])],
+      ['威力', 'number', (_, values) => values['威力']],
+      ['使用時機', 'text', (_, values) => visibleValue(values['使用時機'])],
+      ['目標', 'text', record => record.targetLabel],
+      ['特效', 'text', record => list(record.effects).map(effect => effect.kind === '裝備效果' ? effect.name : `${effect.kind === '裝備' ? '攻擊附帶' : effect.kind}：${effect.name}`).join('、')]
+    ],
+    skills: [
+      ['使用方', 'side', record => record.userSide],
+      ['屬性', 'attribute', (_, values) => visibleValue(values['必殺技屬性'])],
+      ['威力', 'number', (_, values) => skillPower(values['威力'])],
+      ['消耗 TP', 'number', (_, values) => values['消耗TP']],
+      ['目標', 'text', record => record.targetLabel],
+      ['特效', 'text', (_, values) => visibleValue(values['附加特效'])]
+    ]
+  };
+  const imageHeaders = { enemies: '造型', items: '圖示' };
+  const collectionSorts = new Map();
+  const tableCollator = new Intl.Collator('zh-TW', { numeric: true });
+
+  function sortableHeading(label, type, column) {
+    return `<th class="record-cell-${type}" scope="col" aria-sort="none"><button type="button" class="table-sort" data-sort-column="${column}" data-sort-type="${type}" title="依${h(label)}排序">${h(label)}<span class="table-sort-indicator" aria-hidden="true">↕</span></button></th>`;
+  }
+
+  function sortRecordTables(root) {
+    for (const table of root.querySelectorAll('.record-table')) {
+      const sort = collectionSorts.get(table.dataset.section);
+      for (const button of table.querySelectorAll('[data-sort-column]')) {
+        const active = sort?.column === Number(button.dataset.sortColumn);
+        button.closest('th').setAttribute('aria-sort', active ? sort.direction : 'none');
+        button.querySelector('.table-sort-indicator').textContent = active ? (sort.direction === 'ascending' ? '↑' : '↓') : '↕';
+      }
+      const rows = [...table.tBodies[0].rows];
+      rows.forEach((row, index) => { row.dataset.sourceOrder ??= String(index); });
+      if (!sort) continue;
+      const value = row => {
+        const text = row.cells[sort.column].textContent.trim().replace(/\s+/g, ' ');
+        if (!text || /^[—－–-]$/.test(text)) return null;
+        if (sort.type !== 'number') return text;
+        const number = Number(text.replace(/,/g, ''));
+        return Number.isFinite(number) ? number : null;
+      };
+      const ordered = rows.map(row => ({ row, value: value(row) })).sort((a, b) => {
+        if (a.value === null || b.value === null) {
+          if (a.value !== b.value) return a.value === null ? 1 : -1;
+        } else {
+          const compared = sort.type === 'number' ? a.value - b.value : tableCollator.compare(a.value, b.value);
+          if (compared) return sort.direction === 'ascending' ? compared : -compared;
+        }
+        return Number(a.row.dataset.sourceOrder) - Number(b.row.dataset.sourceOrder);
+      });
+      table.tBodies[0].append(...ordered.map(entry => entry.row));
+    }
+  }
+
+  main.addEventListener('click', event => {
+    const button = event.target.closest('.table-sort');
+    if (!button) return;
+    const table = button.closest('.record-table');
+    const column = Number(button.dataset.sortColumn);
+    const previous = collectionSorts.get(table.dataset.section);
+    collectionSorts.set(table.dataset.section, {
+      column, type: button.dataset.sortType,
+      direction: previous?.column === column && previous.direction === 'ascending' ? 'descending' : 'ascending'
+    });
+    sortRecordTables(table.parentElement);
+  });
+
+  function tableRow(section, record) {
+    const image = section === 'items' ? record.image : record.sprite || record.image || record.portrait;
+    const unplaced = section === 'enemies' && ![...list(record.scenes), ...list(record.battles)]
+      .some(id => sceneIndex.has(String(id)));
+    const values = record.fields || {};
+    const cells = recordColumns[section].map(([, type, getValue]) => {
+      const value = getValue(record, values);
+      return `<td class="record-cell-${type}">${defined(value) ? (type === 'gender' ? genderLabel(value) : type === 'attribute' ? attributeLabel(value) : ['drop', 'skills'].includes(type) ? value : h(value)) : '<span class="record-cell-empty">—</span>'}</td>`;
+    }).join('');
+    return `<tr${section === 'skills' ? ` data-side="${h(record.userSide)}"` : ''}>${imageHeaders[section] ? `<td class="record-cell-visual"><a class="record-row-visual" href="${href(section, record.id)}" aria-label="${h(titleOf(record))}">
+      ${img(image, '', 'loading="lazy" decoding="async"') || ic(section, 24)}</a></td>` : ''}
+      <td class="record-cell-name">${link(section, record.id, titleOf(record), `record-row-name${unplaced ? ' record-row-name--unplaced' : ''}`)}</td>${cells}</tr>`;
+  }
+
+  function recordTable(section, records) {
+    const firstColumn = imageHeaders[section] ? 1 : 0;
+    return `<div class="record-table-wrap" tabindex="0" aria-label="${h(byTopic.get(section).name)}列表">
+      <table class="record-table record-table--${section}" data-section="${section}"><thead><tr>
+        ${imageHeaders[section] ? `<th class="record-cell-visual" scope="col" aria-label="${imageHeaders[section]}"></th>` : ''}
+        ${sortableHeading('名稱', 'name', firstColumn)}
+        ${recordColumns[section].map(([label, type], index) => sortableHeading(label, type, firstColumn + index + 1)).join('')}
+      </tr></thead><tbody>${records.map(record => tableRow(section, record)).join('')}</tbody></table>
+    </div>`;
+  }
+
+
+
+  const viewPreferences = new Map();
+  function collectionView(section) {
+    if (section === 'skills') return 'list';
+    if (viewPreferences.has(section)) return viewPreferences.get(section);
+    try { return sessionStorage.getItem('school-view-' + section) === 'cards' ? 'cards' : 'list'; }
+    catch { return 'list'; }
+  }
+
+  function rememberCollectionView(section, view) {
+    viewPreferences.set(section, view);
+    try { sessionStorage.setItem('school-view-' + section, view); }
+    catch { /* Some browsers disable storage for local files. */ }
+  }
+  const facets = {
+    items: [{ key: 'fields.裝備種類', title: '裝備種類' }, { key: 'fields.使用時機', title: '使用時機' }],
+    skills: [{ key: 'userSide', title: '使用方', options: ['我方技能', '敵人技能', '雙方共用', '未記載使用者'] },
+      { key: 'fields.必殺技屬性', title: '招式屬性' }, { key: 'targetLabel', title: '目標' }]
+  };
+  const valueAt = (record, key) => key.split('.').reduce((value, part) => value?.[part], record);
+  const searchable = new Map();
+
+  function searchIndex(section) {
+    if (!searchable.has(section)) searchable.set(section, catalogs[section].map(record => {
+      const values = [record.name, titleOf(record), record.fullName, ...list(record.aliases), record.kind, record.category, record.description, record.targetLabel, record.userSide,
+        ...(section === 'items' ? [itemCategory(record), defined(record.fields?.['使用屬性']) ? itemUseLabel(record.fields['使用屬性']) : ''] : []),
+        ...Object.entries(record.fields || {}).map(([label, value]) =>
+          label === '性別' && value === '無' ? '無性別' : value),
+        ...list(record.expressions).map(expression => expression.name)
+      ].filter(value => defined(value) && !/^(?:無|[-—－–]|NULL|EN)$/i.test(String(value).trim()));
+      const text = normalize(values.join('\n'));
+      return [record, text];
+    }));
+    return searchable.get(section);
+  }
+
+  function rosterCards(records, photoStyle = false) {
+    const portraits = records.flatMap(person => [person.image || person.portrait, list(person.portraits)[1]])
+      .map(src => spriteData.images?.[src]).filter(Boolean);
+    const photoSize = photoStyle ? ` style="--roster-photo-width:${Math.max(192, ...portraits.map(rect => rect[3]))}px;--roster-photo-height:${Math.max(200, ...portraits.map(rect => rect[4]))}px"` : '';
+    return `<ul class="roster-grid"${photoSize}>${records.map(person => {
+      const name = titleOf(person);
+      const portrait = img(person.image || person.portrait, '', 'loading="lazy" decoding="async"');
+      const expression = img(list(person.portraits)[1], '', 'loading="lazy" decoding="async"');
+      const photo = `<span class="roster-photo${expression ? ' roster-photo--expressive' : ''}"><span class="roster-portrait">${portrait}</span>${expression ? `<span class="roster-expression" aria-hidden="true">${expression}</span>` : ''}</span>`;
+      return `<li><a class="roster-entry" href="${href('characters', person.id)}">
+        ${photoStyle ? `<figure class="person-photo roster-photo-card">${photo}<figcaption class="roster-name">${h(name)}</figcaption></figure>` : `${photo}<span class="roster-name">${h(name)}</span>`}
+      </a></li>`;
+    }).join('')}</ul>`;
+  }
+
+  function renderRoster() {
+    main.innerHTML = `<section class="roster binder-paper"><h1 class="roster-heading">主要角色</h1>${rosterCards(catalogs.characters, true)}</section>`;
+  }
+
+  function portraitImages(person) {
+    const variants = list(person.portraits).filter(local);
+    return [...new Set(variants.length ? variants : [person.image || person.portrait].filter(local))];
+  }
+
+  function personDestination(person) {
+    if (isRecruitable(person)) return { section: 'characters', id: person.id };
+    const enemy = enemyIndex.get(String(person.enemy ?? person.combat)) ||
+      enemies.find(record => record.person === person.id);
+    return enemy ? { section: 'enemies', id: enemy.id } : null;
+  }
+
+  function photoGroups(records) {
+    return records.map(person => {
+      const name = titleOf(person);
+      const destination = personDestination(person);
+      const address = destination ? href(destination.section, destination.id) : '';
+      const nameMarkup = address ? `<a href="${address}">${h(name)}</a>` : h(name);
+      const images = portraitImages(person);
+      const width = Math.max(154, ...images.map(src => spriteData.images?.[src]?.[3] || 320)) + 26;
+      return `<section class="album-person" aria-label="${h(name)}的圖片" style="--photo-width:${width}px">
+        <h2 class="album-person-name">${nameMarkup}<small>${images.length} 張</small></h2>
+        <ul class="album-grid">${images.map((src, index) => `<li>${address ? `<a class="album-link" href="${address}">` : '<div class="album-link">'}
+          <figure class="album-photo"><div class="album-image">${img(src, `${name}・表情 ${index + 1}`, 'loading="lazy" decoding="async"')}</div>
+          <figcaption>${h(name)}<small>${String(index + 1).padStart(2, '0')}</small></figcaption></figure>
+        ${address ? '</a>' : '</div>'}</li>`).join('')}</ul></section>`;
+    }).join('');
+  }
+
+  function renderGallery() {
+    main.innerHTML = `<article class="photo-album collection-paper binder-paper">
+      <div class="collection-toolbar"><h1 class="collection-title">圖片集</h1>
+        <form class="album-form filters" role="search"><label><span class="visually-hidden">搜尋角色</span><input type="search" placeholder="搜尋角色"></label></form>
+      </div><div class="album-results"></div></article>`;
+    const form = main.querySelector('.album-form');
+    const input = form.querySelector('input');
+    const results = main.querySelector('.album-results');
+    function update() {
+      const terms = searchTerms(input.value);
+      const matches = searchIndex('gallery').filter(([, text]) => terms.every(term => text.includes(term))).map(([record]) => record);
+      results.innerHTML = matches.length ? photoGroups(matches) : notice('找不到符合條件的角色。');
+    }
+    form.addEventListener('submit', event => event.preventDefault());
+    form.addEventListener('input', update);
+    update();
+  }
+
+  function renderCollection(section) {
+    const topic = byTopic.get(section);
+    const data = catalogs[section];
+    let view = collectionView(section);
+    const facetFields = list(facets[section]).map(({ key, title, options: choices }) => {
+      const options = choices || [...new Set(data.map(record => valueAt(record, key)).filter(defined))];
+      return options.length > 1 ? `<label>${h(title)}<select data-facet="${h(key)}"><option value="">全部</option>${options.map(value =>
+        `<option value="${h(value)}">${h(value)}</option>`).join('')}</select></label>` : '';
+    }).join('');
+    main.innerHTML = `<article class="collection-paper binder-paper"><div class="collection-toolbar">
+        <h1 class="collection-title">${h(topic.name)}</h1>
+        <form class="collection-form filters" aria-label="篩選圖鑑">
+          <label class="filter-query"><span class="visually-hidden">搜尋${h(topic.name)}</span><input type="search" placeholder="搜尋${h(topic.name)}"></label>
+          ${facetFields}
+        </form>
+        ${section !== 'skills' ? `<div class="view-switch" role="group" aria-label="顯示方式">
+          <button type="button" class="button" data-view="list" aria-pressed="${view === 'list'}">列表</button>
+          <button type="button" class="button" data-view="cards" aria-pressed="${view === 'cards'}">縮圖</button>
+        </div>` : ''}
+      </div>
+      <section class="collection-results" aria-label="篩選結果"></section></article>`;
+    const form = main.querySelector('.collection-form');
+    const results = main.querySelector('.collection-results');
+    const input = form.querySelector('input');
+    const filters = [...form.querySelectorAll('select')];
+    const switches = [...main.querySelectorAll('[data-view]')];
+
+    function update() {
+      const terms = searchTerms(input.value);
+      const matches = searchIndex(section).filter(([record, searchableText]) =>
+        terms.every(term => searchableText.includes(term)) &&
+        filters.every(filter => !filter.value || String(valueAt(record, filter.dataset.facet)) === filter.value ||
+          (filter.dataset.facet === 'userSide' && record.userSide === '雙方共用' &&
+            ['我方技能', '敵人技能'].includes(filter.value)))
+      ).map(([record]) => record);
+      if (!matches.length) {
+        results.innerHTML = notice('找不到符合條件的資料。');
+      } else if (view === 'cards') {
+        results.innerHTML = `<div class="cards entities">${matches.map(record => card(section, record)).join('')}</div>`;
+      } else {
+        results.innerHTML = recordTable(section, matches);
+      }
+      sortRecordTables(results);
+    }
+
+    form.addEventListener('submit', event => event.preventDefault());
+    form.addEventListener('input', update);
+    for (const button of switches) {
+      button.addEventListener('click', () => {
+        if (view === button.dataset.view) return;
+        view = button.dataset.view;
+        rememberCollectionView(section, view);
+        for (const toggle of switches) toggle.setAttribute('aria-pressed', String(toggle.dataset.view === view));
+        update();
+      });
+    }
+    update();
+  }
+
+  function renderSearch(query = '') {
+    const terms = searchTerms(query);
+    const matches = topics.map(topic => ({
+      topic,
+      view: topic.key === 'gallery' ? 'gallery' : topic.key === 'maps' ? 'maps' : topic.key === 'characters' ? 'roster' : collectionView(topic.key),
+      records: terms.length ? searchIndex(topic.key).filter(([, text]) => terms.every(term => text.includes(term))).map(([record]) => record) : []
+    })).filter(({ records }) => records.length);
+    main.innerHTML = `${heading('全館搜尋', h(query))}
+      ${matches.length ? matches.map(({ topic, view, records }) => {
+        const markup = view === 'gallery' ? photoGroups(records) : view === 'roster' ? rosterCards(records) : view === 'list' ? recordTable(topic.key, records) : view === 'maps' ?
+          `<div class="atlas-links">${records.map(record => sceneLink(record.id, 'chip')).join('')}</div>` :
+          `<div class="cards entities">${records.map(record => card(topic.key, record)).join('')}</div>`;
+        return `<section class="search-results-section" data-search-section="${topic.key}">
+          <h2>${h(topic.name)}</h2>${markup}</section>`;
+      }).join('') : notice(query ? '找不到符合條件的資料。' : '可使用頁首的搜尋欄查找。')}`;
+    sortRecordTables(main);
+  }
+
+  const maps = scenes.filter(scene => local(scene.image));
+  const mapAreas = [
+    ['校園戶外', /^(?:SCH_[A-F]|OSCH[0-3]A)$/],
+    ['行政大樓與禮堂', /^(?:GOV|ASSEM)/],
+    ['東校舍', /^(?:ESCH|SCH[1-5])/],
+    ['西校舍', /^WSCH/],
+    ['文理大樓', /^LITTE/],
+    ['社團大樓', /^CLUB/],
+    ['學生會館', /^(?:COLL|INST)/],
+    ['圖書館與鐘塔', /^(?:LIB|BELL)/],
+    ['體育館、游泳池與學生餐廳', /^(?:GYM|SWIM|HALL)/],
+    ['舊校舍與焚化爐', /^(?:PASCH|BASCH|BURN)/],
+    ['男生宿舍', /^MDORM/],
+    ['女生宿舍', /^WDORM/],
+    ['商店街與住家', /^(?:TEST|N_SHOP|7_11|HOME|ATTIRE|BOOK|CURIO|GAME|KTV|PHAR|RECE|SHORT|TEA|WAR)/],
+    ['後山與天文館', /^(?:MOU|ASTRO|PERI|PILL)/],
+    ['樹海與螺旋塔', /^(?:JUNG|TREE|WILD|SCREW)/],
+    ['研究基地與地下鐵', /^(?:SPI|PLATL|TUN|POW)/],
+    ['別墅、博物館與機場', /^(?:BEAK|MUSE|AIR)/]
+  ];
+  const sceneGroups = new Map();
+  const mapLabels = new Map();
+  const groups = new Map(mapAreas.map(([label]) => [label, []]));
+  groups.set('其他場景', []);
+  for (const scene of maps) {
+    const area = mapAreas.find(([, matches]) => matches.test(scene.id))?.[0] || '其他場景';
+    groups.get(area).push(scene);
+  }
+  for (const [area, group] of groups) {
+    if (!group.length) continue;
+    const sorted = group.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'zh-TW', { numeric: true }));
+    sceneGroups.set(area, sorted);
+    const totals = new Map();
+    for (const scene of sorted) totals.set(titleOf(scene), (totals.get(titleOf(scene)) || 0) + 1);
+    const seen = new Map();
+    for (const scene of sorted) {
+      const title = titleOf(scene);
+      const ordinal = (seen.get(title) || 0) + 1;
+      seen.set(title, ordinal);
+      mapLabels.set(scene.id, totals.get(title) > 1 ? `${title}（${ordinal}）` : title);
+    }
+  }
+
+  function mapPicker(scene) {
+    const listed = maps.includes(scene);
+    return `<label class="atlas-picker"><span class="atlas-control-label">選擇地圖</span>
+      <select name="map" data-map-picker>
+        ${listed ? '' : '<option value="" selected disabled>選擇地圖</option>'}
+        ${[...sceneGroups].map(([area, data]) => `<optgroup label="${h(area)}">
+          ${data.map(map => `<option value="${h(map.id)}"${map.id === scene.id ? ' selected' : ''}>${h(mapLabels.get(map.id))}</option>`).join('')}
+        </optgroup>`).join('')}
+      </select>
+    </label>`;
+  }
+
+  function entryUrl(route) {
+    const [x, y] = list(route.arrival);
+    const [cols, rows] = list(sceneIndex.get(route.target)?.grid);
+    const target = href('maps', route.target);
+    return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < cols && y < rows ?
+      `${target}&x=${x}&y=${y}` : target;
+  }
+
+  function mapRoutes(scene) {
+    const [cols, rows] = list(scene.grid);
+    return list(scene.destinations).filter(({ target, x, y }) =>
+      target !== scene.id && sceneIndex.get(target)?.image && Number.isFinite(x) && Number.isFinite(y) &&
+      x >= 0 && y >= 0 && x < cols && y < rows);
+  }
+
+  function routeChoices(route) {
+    const choices = new Map([[route.target, route]]);
+    for (const choice of list(route.variants)) {
+      if (sceneIndex.get(choice.target)?.image && !choices.has(choice.target)) choices.set(choice.target, choice);
+    }
+    return [...choices.values()];
+  }
+
+  function routeLabel(route) {
+    return route.label || titleOf(sceneIndex.get(route.target));
+  }
+
+  function routeMarker(route, index, cols, rows) {
+    const multi = routeChoices(route).length > 1;
+    const label = multi ? `${routeLabel(route)} ▾` : routeLabel(route);
+    const attributes = `class="atlas-hotspot" style="left:${(route.x + .5) / cols * 100}%;top:${(route.y + .5) / rows * 100}%"
+      aria-label="${h(multi ? `選擇前往地點，${routeLabel(route)}` : `前往${routeLabel(route)}`)}"`;
+    const content = `<span aria-hidden="true">↗</span><span class="atlas-hotspot-label">${h(label)}</span>`;
+    return multi ? `<button type="button" ${attributes} data-route-choices="${index}" aria-haspopup="dialog">${content}</button>` :
+      `<a ${attributes} href="${entryUrl(route)}">${content}</a>`;
+  }
+
+  function bindRouteChoices(routes) {
+    const dialog = main.querySelector('#atlas-destinations');
+    if (!dialog) return;
+    const links = dialog.querySelector('.atlas-links');
+    for (const button of main.querySelectorAll('[data-route-choices]')) {
+      button.addEventListener('click', () => {
+        const choices = routeChoices(routes[Number(button.dataset.routeChoices)]);
+        links.innerHTML = choices.map(choice =>
+          `<a class="chip" href="${entryUrl(choice)}">${h(mapLabels.get(choice.target) || routeLabel(choice))}</a>`).join('');
+        dialog.showModal();
+      });
+    }
+  }
+
+  function loadSceneSprites(id) {
+    if (!spriteScenes.has(id)) return;
+    if (sceneLoads.has(id)) return sceneLoads.get(id);
+    const script = document.createElement('script');
+    script.src = new URL(`assets/data/scenes/${encodeURIComponent(id)}.js`, document.baseURI).href;
+    const loaded = new Promise((resolve, reject) => {
+      script.onload = () => {
+        try {
+          const data = sceneSprites[id];
+          const lines = data.lines.map(([speaker, text, portrait, shop]) => ({ speaker, text, portrait, shop }));
+          const conversations = data.conversations.map(group => ({ ...group, lines: group.lines.map(index => lines[index]) }));
+          const actor = row => ({ ...row, conversations: row.conversations.map(index => conversations[index]) });
+          sceneSprites[id] = { conversations, npcs: data.npcs.map(actor), objects: data.objects.map(actor) };
+          resolve();
+        } catch (error) { reject(error); }
+      };
+      script.onerror = () => reject(new Error(`Missing scene data: ${id}`));
+      document.head.append(script);
+    }).catch(error => {
+      sceneLoads.delete(id);
+      delete sceneSprites[id];
+      throw error;
+    }).finally(() => script.remove());
+    sceneLoads.set(id, loaded);
+    return loaded;
+  }
+
+  function matchesPeriod(row, period) {
+    if (!period) return true;
+    const [flag, enabled] = period.split(':');
+    return !list(row.periods).length || row.periods.some(rule => {
+      const test = list(rule).find(([name]) => name === flag);
+      return !test || test[1] === (enabled === '1');
+    });
+  }
+
+  function periodConversations(rows, period) {
+    return list(rows).filter(row => matchesPeriod(row, period));
+  }
+
+  function scenePeriodOptions(scene) {
+    const data = sceneSprites[scene.id] || {};
+    const flags = new Set(list(scene.mapStates).map(row => row.period.split(':')[0]));
+    for (const row of [...list(data.npcs), ...list(data.objects), ...list(data.conversations)]) {
+      for (const rule of list(row.periods)) for (const [flag] of list(rule)) flags.add(flag);
+    }
+    for (const [flag] of encounterRules(scene)) flags.add(flag);
+    return Object.entries(mapPeriods()).filter(([flag]) => flags.has(flag))
+      .flatMap(([flag, labels]) => [{ value: `${flag}:0`, label: labels[1] }, { value: `${flag}:1`, label: labels[0] }]);
+  }
+
+  function mapPeriods() {
+    return { ...spriteData.periods, ...window.SCHOOL_ENCOUNTERS?.periods };
+  }
+
+  function encounterRules(scene) {
+    return list(window.SCHOOL_ENCOUNTERS?.scenes[scene.id]);
+  }
+
+  function mapImage(scene, period) {
+    return list(scene.mapStates).find(row => row.period === period)?.image || scene.image;
+  }
+
+  function mapEncounters(scene, period) {
+    const rules = encounterRules(scene);
+    if (!rules.some(([, , groups]) => groups.length)) return '';
+    const [selectedFlag, selectedState] = period.split(':');
+    const periods = mapPeriods();
+    const tiers = [];
+    for (const [flag, rate, groups] of rules) {
+      if (flag === selectedFlag && selectedState === '0') continue;
+      const label = flag === '無' ? (rules.length === 1 ? '一般情況' : '以上條件皆未成立') : periods[flag]?.[0] || flag;
+      const previous = tiers.at(-1);
+      if (previous?.rate === rate && previous.groups.join('\n') === groups.join('\n')) {
+        previous.labels.push(label);
+      } else {
+        tiers.push({ labels: [label], rate, groups });
+      }
+      if (flag === selectedFlag) tiers.at(-1).selected = true;
+      if (flag === '無' || flag === selectedFlag) break;
+    }
+
+    const firstGroup = tiers.find(tier => tier.selected && tier.groups.length) || tiers.find(tier => tier.groups.length);
+    return `<section class="map-encounters" id="map-encounters" tabindex="-1" aria-labelledby="map-encounters-title">
+      <h2 id="map-encounters-title">小怪組合</h2>
+      ${tiers.length > 1 ? '<p class="page-meta">符合多個條件時，遊戲採用最上方符合的設定。</p>' : ''}
+      ${tiers.map(tier => {
+        const labels = h(tier.labels.join('、'));
+        if (!tier.groups.length) return `<p class="encounter-none">${labels} <span class="page-meta">無隨機遇敵</span></p>`;
+        return `<details class="encounter-tier"${tier === firstGroup ? ' open' : ''}>
+          <summary><strong>${labels}</strong><span class="page-meta">出現率 ${h(tier.rate)}・${tier.groups.length} 組</span></summary>
+          <ul class="encounter-formations">${tier.groups.map(encounterFormation).join('')}</ul>
+        </details>`;
+      }).join('') || '<p class="encounter-none">這個時期沒有隨機遇敵。</p>'}
+    </section>`;
+  }
+
+  function encounterFormation(name) {
+    const rows = window.SCHOOL_ENCOUNTERS.groups[name];
+    return `<li><h3>${h(name)}</h3><table aria-label="${h(name)}的敵人站位"><tbody>${rows.map(row =>
+      `<tr>${row.map(id => {
+        const enemy = enemyIndex.get(String(id));
+        return enemy ? `<td>${link('enemies', id, titleOf(enemy))}</td>` : '<td class="encounter-empty" aria-label="空位">—</td>';
+      }).join('')}</tr>`).join('')}</tbody></table></li>`;
+  }
+
+  function mapDialogueList(conversations) {
+    if (!conversations.length) return '';
+    const groups = new Map();
+    for (const entry of conversations) {
+      const rows = groups.get(entry.group) || [];
+      rows.push(entry);
+      groups.set(entry.group, rows);
+    }
+    return `<section class="map-dialogues" id="map-dialogues"><h2>對話列表 <small>${conversations.length} 段</small></h2>
+      ${[...groups].map(([title, rows]) => `<section class="map-dialogue-group"><h3>${h(title)}</h3><ul>${rows.map(row =>
+        `<li><button type="button" data-map-dialogue="${h(row.id)}">${h(row.title)}</button></li>`).join('')}</ul></section>`).join('')}</section>`;
+  }
+
+  function sceneSpriteNpcs(scene, period) {
+    const [cols, rows] = list(scene.grid);
+    return list(sceneSprites[scene.id]?.npcs).filter(npc =>
+      Number.isInteger(npc.x) && Number.isInteger(npc.y) && npc.x >= 0 && npc.y >= 0 &&
+      npc.x < cols && npc.y < rows && sheetFor(npc.rect) && matchesPeriod(npc, period))
+      .map(npc => ({ ...npc, conversations: periodConversations(npc.conversations, period) }));
+  }
+
+  function mapNpcs(npcs) {
+    const points = new Map();
+    for (const npc of npcs) {
+      const key = `${npc.x},${npc.y}`;
+      const other = points.get(key);
+      if (!other) points.set(key, { ...npc });
+      else {
+        const conversations = new Map([...list(other.conversations), ...list(npc.conversations)].map(row => [row.id, row]));
+        if (!list(other.conversations).length && list(npc.conversations).length) Object.assign(other, npc);
+        other.conversations = [...conversations.values()];
+      }
+    }
+    return [...points.values()];
+  }
+
+  function npcMarker(npc, index, tileWidth, tileHeight) {
+    const [, , , width, height] = npc.rect;
+    const x = npc.x * tileWidth + (npc.offset?.[0] ?? Math.floor(tileWidth / 2) - Math.floor(width / 2));
+    const y = npc.y * tileHeight + (npc.offset?.[1] ?? Math.floor(tileHeight / 2) - height);
+    const style = `left:calc(${x}px * var(--atlas-zoom, 2));top:calc(${y}px * var(--atlas-zoom, 2))`;
+    const image = sprite(npc.rect);
+    return list(npc.conversations).length ? `<button class="atlas-npc" type="button" data-npc="${index}" style="${style}"
+        aria-label="${h(`與${npc.name}對話`)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></button>` :
+      `<span class="atlas-npc atlas-npc-static" style="${style}" role="img" aria-label="${h(npc.name)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></span>`;
+  }
+
+  function sceneObjects(scene, period) {
+    const pickups = new Map(list(scene.pickups).map(row => [row.event, row]));
+    const [cols, rows] = list(scene.grid);
+    return list(sceneSprites[scene.id]?.objects).filter(row => Number.isInteger(row.x) && Number.isInteger(row.y) &&
+      row.x >= 0 && row.y >= 0 && row.x < cols && row.y < rows && matchesPeriod(row, period)).map(row => {
+        const pickup = pickups.get(row.event);
+        return { ...row, ...pickup, position: [row.x, row.y],
+          conversations: periodConversations(row.conversations, period),
+          records: list(pickup?.items).map(id => itemIndex.get(String(id))).filter(Boolean) };
+      });
+  }
+
+  function pickupMarker(pickup, index, tileWidth, tileHeight) {
+    const [x, y] = pickup.position;
+    const first = pickup.records[0];
+    const original = sheetFor(pickup.rect);
+    const animation = local(pickup.animation?.image) ? pickup.animation : null;
+    const art = animation ? img(animation.image, '', `style="width:calc(${animation.width}px * var(--atlas-zoom));height:calc(${animation.height}px * var(--atlas-zoom))"`, false) : original ? sprite(pickup.rect) : '';
+    const label = pickup.records.length > 1 && pickup.name.includes('、') ? `${first.name}等 ${pickup.records.length} 項` : pickup.name;
+    const interactive = list(pickup.conversations).length > 0;
+    const placed = (original || animation) && list(pickup.offset).length === 2;
+    const left = placed ? x * tileWidth + pickup.offset[0] : art ? (x + .5) * tileWidth : x * tileWidth;
+    const top = placed ? y * tileHeight + pickup.offset[1] : art ? (y + .5) * tileHeight : y * tileHeight;
+    return `<${interactive ? `button type="button" data-pickup="${index}" aria-haspopup="dialog"` : 'span role="img"'} class="atlas-pickup${interactive ? '' : ' atlas-object-static'}${placed ? ' atlas-object-original' : ''}${animation ? ' atlas-object-animated' : ''}${art ? '' : ' atlas-object-trigger'}"
+      aria-label="${h(interactive ? pickup.name === '相關對話' ? '查看相關對話' : `查看${pickup.name}的相關對話` : pickup.name)}" style="left:calc(${left}px * var(--atlas-zoom));top:calc(${top}px * var(--atlas-zoom));${art ? '' : `width:calc(${tileWidth}px * var(--atlas-zoom));height:calc(${tileHeight}px * var(--atlas-zoom))`}">
+      ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}${art || pickup.container || pickup.records.length ? `<span class="atlas-pickup-label">${h(label)}</span>` : ''}</${interactive ? 'button' : 'span'}>`;
+  }
+
+  function bindPickups(pickups) {
+    for (const button of main.querySelectorAll('[data-pickup]')) button.addEventListener('click', () => {
+      const pickup = pickups[Number(button.dataset.pickup)];
+      window.showSchoolConversations?.(pickup.conversations, pickup.name, sprite);
+    });
+  }
+
+  function atlasGraphic(scene, routes, npcs, pickups) {
+    const [cols, rows] = list(scene.grid);
+    const [tileWidth, tileHeight] = list(scene.tile);
+    const width = cols * tileWidth;
+    const height = rows * tileHeight;
+    if (!local(scene.image) || !width || !height) return null;
+    return {
+      width, height, tileWidth, tileHeight,
+      html: `<div class="atlas-viewport" tabindex="0" aria-label="${h(`${titleOf(scene)}地圖，可捲動查看各處`)}">
+        <div class="atlas-canvas" style="width:${width * 2}px;height:${height * 2}px;--atlas-zoom:2">
+          ${img(scene.image, titleOf(scene), `class="atlas-map" width="${width}" height="${height}" decoding="async" draggable="false"`, false)}
+          ${routes.map((route, index) => routeMarker(route, index, cols, rows)).join('')}
+          ${npcs.map((npc, index) => npcMarker(npc, index, tileWidth, tileHeight)).join('')}
+          ${pickups.map((pickup, index) => pickupMarker(pickup, index, tileWidth, tileHeight)).join('')}
+        </div>
+      </div>`
+    };
+  }
+
+  function bindAtlas(scene, graphic, routes) {
+    const view = main.querySelector('.atlas-viewport');
+    view.addEventListener('dragstart', event => event.preventDefault());
+    view.addEventListener('selectstart', event => event.preventDefault());
+    const canvas = main.querySelector('.atlas-canvas');
+    const zoomPicker = main.querySelector('[data-map-zoom]');
+    const params = new URLSearchParams(location.search);
+    const [cols, rows] = list(scene.grid);
+    const x = params.has('x') ? Number(params.get('x')) : -1;
+    const y = params.has('y') ? Number(params.get('y')) : -1;
+    const arrival = Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < cols && y < rows;
+    const start = scene.id === campus?.id && routes.find(route => route.target === 'GOV1F');
+    let zoom = 2;
+
+    function resize(mode, center) {
+      const centerX = center?.[0] ?? (view.scrollLeft + view.clientWidth / 2 - canvas.offsetLeft) / zoom;
+      const rect = canvas.getBoundingClientRect();
+      const visibleTop = Math.max(0, rect.top);
+      const visibleBottom = Math.min(window.innerHeight, rect.top + graphic.height * zoom);
+      const hasArrival = Number.isFinite(center?.[1]);
+      const screenY = hasArrival ? window.innerHeight / 2 : (visibleTop + visibleBottom) / 2;
+      const centerY = hasArrival ? center[1] : (screenY - rect.top) / zoom;
+      const followY = hasArrival || (!center && window.scrollY > 0 && visibleBottom > visibleTop);
+      const fit = mode === 'fit' || mode === 'window';
+      view.classList.toggle('atlas-viewport--fit', fit);
+      if (mode === 'fit') {
+        canvas.style.aspectRatio = `${graphic.width} / ${graphic.height}`;
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+        zoom = (canvas.getBoundingClientRect().width || graphic.width) / graphic.width;
+      } else {
+        const availableHeight = Math.max(1, window.innerHeight - (view.getBoundingClientRect().top + window.scrollY) - 2);
+        zoom = mode === 'window' ? Math.min(view.clientWidth / graphic.width, availableHeight / graphic.height) : Number(mode);
+        canvas.style.width = `${graphic.width * zoom}px`;
+        canvas.style.height = `${graphic.height * zoom}px`;
+      }
+      canvas.style.setProperty('--atlas-zoom', String(zoom));
+      view.scrollLeft = fit ? 0 : Math.round(centerX * zoom + canvas.offsetLeft - view.clientWidth / 2);
+      if (mode === 'window') {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else if (followY) {
+        window.scrollTo({ top: Math.round(window.scrollY + canvas.getBoundingClientRect().top + centerY * zoom - screenY), behavior: 'instant' });
+      }
+    }
+
+    const initialPoint = arrival ? [x, y] : start ? [start.x, start.y] : null;
+    const initialCenter = initialPoint ? [(initialPoint[0] + .5) * graphic.tileWidth,
+      arrival ? (initialPoint[1] + .5) * graphic.tileHeight : undefined] : [graphic.width / 2];
+    resize(zoomPicker.value, initialCenter);
+    zoomPicker.addEventListener('change', () => {
+      mapZoom = zoomPicker.value;
+      try { sessionStorage.setItem('school-map-zoom', mapZoom); } catch { /* Optional preference storage. */ }
+      resize(mapZoom);
+    });
+    refreshAtlasWidth = () => { if (['fit', 'window'].includes(zoomPicker.value)) resize(zoomPicker.value); };
+    let observedWidth = view.clientWidth;
+    atlasResizeObserver = new ResizeObserver(() => {
+      if (view.clientWidth === observedWidth) return;
+      observedWidth = view.clientWidth;
+      refreshAtlasWidth?.();
+    });
+    atlasResizeObserver.observe(view);
+
+    let drag;
+    view.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || event.pointerType !== 'mouse' || event.target.closest('a, button')) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: window.scrollY };
+    });
+    view.addEventListener('pointermove', event => {
+      if (!drag || event.pointerId !== drag.id || !event.buttons) return;
+      if (Math.abs(drag.x - event.clientX) + Math.abs(drag.y - event.clientY) < 4 && !view.hasPointerCapture(drag.id)) return;
+      if (!view.hasPointerCapture(drag.id)) view.setPointerCapture(drag.id);
+      view.dataset.dragging = 'true';
+      view.scrollLeft = drag.left + drag.x - event.clientX;
+      window.scrollTo({ top: drag.top + drag.y - event.clientY, behavior: 'instant' });
+    });
+    const stopDragging = () => {
+      drag = null;
+      delete view.dataset.dragging;
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(type, stopDragging);
+  }
+
+  function bindDialogues(conversations, npcs, sceneName) {
+    const show = (entries, label) => window.showSchoolConversations?.(entries, label, sprite);
+    main.querySelector('[data-conversations]')?.addEventListener('click', () => show(conversations, sceneName));
+    for (const button of main.querySelectorAll('[data-npc]')) {
+      button.addEventListener('click', () => {
+        const npc = npcs[Number(button.dataset.npc)];
+        show(list(npc.conversations), npc.name);
+      });
+    }
+  }
+
+  function atlasDetail(scene, period = mapPeriod) {
+    atlasResizeObserver?.disconnect();
+    const periodOptions = scenePeriodOptions(scene);
+    if (!periodOptions.some(option => option.value === period)) period = '';
+    main.classList.add('content--atlas');
+    const routes = mapRoutes(scene);
+    const conversations = periodConversations(sceneSprites[scene.id]?.conversations, period).filter(entry => list(entry.lines).length);
+    const sceneNpcs = sceneSpriteNpcs(scene, period);
+    const npcs = mapNpcs(sceneNpcs);
+    const pickups = sceneObjects(scene, period);
+    const background = mapImage(scene, period);
+    const graphic = atlasGraphic({ ...scene, image: background }, routes, npcs, pickups);
+    const encounters = mapEncounters(scene, period);
+    main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}" data-period="${h(period)}">
+      <header class="atlas-heading">
+        <h1>${h(titleOf(scene))}</h1>
+        <div class="atlas-controls">
+          ${mapPicker(scene)}
+          <label class="atlas-period"><span class="atlas-control-label">時期</span><select data-map-period><option value="">全部時期</option>${periodOptions.map(option =>
+            `<option value="${h(option.value)}"${period === option.value ? ' selected' : ''}>${h(option.label)}</option>`).join('')}</select></label>
+          ${graphic ? `<label class="atlas-zoom"><span class="atlas-control-label">縮放</span>
+            <select data-map-zoom>
+              ${[['1', '1×'], ['2', '2×'], ['3', '3×'], ['fit', '適合寬度'], ['window', '適合視窗']].map(([value, label]) =>
+                `<option value="${value}"${mapZoom === value ? ' selected' : ''}>${label}</option>`).join('')}
+            </select>
+          </label>` : ''}
+          ${conversations.length ? '<button type="button" class="button" data-conversations aria-haspopup="dialog">對話列表</button>' : ''}
+          ${encounters ? '<button type="button" class="button" data-map-encounters>小怪組合</button>' : ''}
+        </div>
+      </header>
+      ${graphic ? graphic.html : notice('這個場景沒有地圖畫面。')}
+      ${encounters}
+      ${mapDialogueList(conversations)}
+      ${routes.some(route => routeChoices(route).length > 1) ? `<dialog class="atlas-destinations" id="atlas-destinations" aria-labelledby="atlas-destination-title">
+        <form method="dialog"><h2 id="atlas-destination-title">選擇前往地點</h2><button type="submit" class="button" aria-label="關閉">×</button></form>
+        <div class="atlas-links"></div></dialog>` : ''}
+    </article>`;
+    const picker = main.querySelector('[data-map-picker]');
+    const periodPicker = main.querySelector('[data-map-period]');
+    periodPicker.addEventListener('change', async () => {
+      const next = mapPeriod = periodPicker.value;
+      try { sessionStorage.setItem(mapPeriodKey, next); } catch { /* Optional preference storage. */ }
+      const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
+      const preview = new Image();
+      preview.src = mapImage(scene, next);
+      try { await preview.decode(); } catch { /* The normal image element reports missing assets. */ }
+      if (!periodPicker.isConnected || next !== mapPeriod) return;
+      atlasDetail(scene, next);
+      if (mapZoom !== 'window') {
+        const view = main.querySelector('.atlas-viewport');
+        if (view) view.scrollLeft = scroll.left;
+        window.scrollTo({ top: scroll.top, behavior: 'instant' });
+      }
+      main.querySelector('[data-map-period]').focus({ preventScroll: true });
+    });
+    picker.addEventListener('change', () => {
+      if (picker.value) navigateArchive(href('maps', picker.value));
+    });
+    main.querySelector('[data-map-encounters]')?.addEventListener('click', () => {
+      const section = main.querySelector('#map-encounters');
+      section.scrollIntoView();
+      section.focus({ preventScroll: true });
+    });
+    bindDialogues(conversations, npcs, titleOf(scene));
+    for (const button of main.querySelectorAll('[data-map-dialogue]')) button.addEventListener('click', () => {
+      const entry = conversations.find(row => row.id === button.dataset.mapDialogue);
+      if (entry) window.showSchoolDialogue?.(entry.lines, sprite);
+    });
+    bindPickups(pickups);
+    bindRouteChoices(routes);
+    if (graphic) bindAtlas(scene, graphic, routes);
+  }
+
+  let details;
+  let refreshAtlasWidth;
+  let atlasResizeObserver;
+
+  function redirect(category, id) {
+    const person = category === 'characters' && defined(id) ? personIndex.get(String(id)) : null;
+    if (person && !isRecruitable(person)) return personDestination(person) || { section: 'gallery' };
+    return null;
+  }
+
+  async function prepare(category, id) {
+    if (category === 'story') return window.prepareSchoolStory(id, sceneIndex);
+    const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
+    if (scene) {
+      const nextMap = new Image();
+      const image = mapImage(scene, mapPeriod);
+      let imageReady;
+      if (local(image)) {
+        nextMap.src = image;
+        imageReady = nextMap.decode().catch(() => {});
+      }
+      try { await Promise.all([imageReady, loadSceneSprites(scene.id)]); } catch { return false; }
+    }
+  }
+
+  function mount(category, id, prepared, closeStory) {
+    let page = '';
+    if (category === 'search') {
+      renderSearch(id);
+      page = '全館搜尋';
+    } else if (category === 'story') {
+      page = '劇情';
+      window.renderSchoolStory({
+        main, id, scenes: sceneIndex, h, images: prepared,
+        portrait: path => img(path),
+        close: closeStory
+      });
+    } else if (category === 'maps' && (!id || sceneIndex.has(String(id))) && campus) {
+      const scene = id ? sceneIndex.get(String(id)) : campus;
+      if (prepared === false) main.innerHTML = notice('無法讀取場景資料，請重新載入頁面。');
+      else atlasDetail(scene);
+      page = titleOf(scene);
+    } else if (byTopic.has(category) && category !== 'maps' && !defined(id)) {
+      if (category === 'characters') renderRoster();
+      else if (category === 'gallery') renderGallery();
+      else renderCollection(category);
+      page = byTopic.get(category).name;
+    } else {
+      const record = category === 'maps' ? null : indexes[category]?.get(String(id));
+      if (record) {
+        details ??= window.renderArchiveDetails({
+          archive, main, h, list, defined, local, href, link, notice, number, img, sceneLink, isRecruitable,
+          actorLink, recordLinks, fields, table, media, itemIndex, skillIndex, personIndex, sceneIndex,
+          enemyIndex, actors, people, statusIcon, genderIcon, skillPower, attributeIcon, attributeLabel, itemUseLabel
+        });
+        const render = {
+          characters: details.personDetail, enemies: details.enemyDetail, items: details.itemDetail, skills: details.skillDetail
+        };
+        render[category](record);
+        page = titleOf(record);
+      } else {
+        main.innerHTML = `${heading('找不到這筆資料')}${notice('可從地圖或上方分類重新查找。')}
+          <div class="actions"><a class="button" href="${href('home')}">返回校園</a></div>`;
+        page = '找不到資料';
+      }
+    }
+    return page;
+  }
+
+  window.addEventListener('archive:navigate', () => {
+    atlasResizeObserver?.disconnect();
+    atlasResizeObserver = null;
+    refreshAtlasWidth = null;
+    main.classList.remove('content--atlas');
+  });
+  window.addEventListener('resize', () => refreshAtlasWidth?.());
+
+  return { redirect, prepare, mount };
+};

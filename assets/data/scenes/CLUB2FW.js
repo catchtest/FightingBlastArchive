@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["CLUB2FW"] = {"lines":[["白芸雁","『久等了。』",[0,2805,396,176,192]],["高天翔","『走吧。』",[0,1224,971,154,185]]],"conversations":[{"title":"白芸雁：久等了。","group":"進入觸發區時","lines":[0,1],"periods":[[]],"id":"dialogue-1"}],"npcs":[],"objects":[]};

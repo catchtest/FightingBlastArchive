@@ -1,0 +1,238 @@
+(() => {
+  'use strict';
+
+  const main = document.querySelector('#content');
+  const skipLink = document.querySelector('.skip-link');
+  const description = document.querySelector('meta[name="description"]');
+  const navigationScript = document.currentScript.src;
+  const stylesheet = document.querySelector('link[rel="stylesheet"]').href;
+  const navLinks = new Map([...document.querySelectorAll('#navigation .nav-link')]
+    .map(anchor => [anchor.dataset.pageLink, anchor]));
+  const sectionPaths = new Map([...navLinks].map(([section, anchor]) => [section, anchor.getAttribute('href')]));
+  const archiveRoot = new URL('./', document.baseURI);
+  const sectionsByPath = new Map([...sectionPaths].map(([section, path]) => [new URL(path, archiveRoot).pathname, section]));
+  const isFile = location.protocol === 'file:';
+  const pages = new Map();
+  const scripts = new Map();
+  const scrollPositions = new Map();
+  let activeNavLink = document.querySelector('#navigation [aria-current="page"]');
+  let reader;
+  let revision = 0;
+  let renderedAddress = location.href;
+  let returnFromStory = '';
+
+  const base = document.querySelector('base') || document.head.appendChild(document.createElement('base'));
+  base.href = archiveRoot.href;
+  history.scrollRestoration = 'manual';
+
+  const hasId = id => id !== null && id !== undefined && id !== '';
+  const directoryPath = pathname => pathname.replace(/\/index\.html?$/, '/');
+
+  function href(section, id) {
+    const path = sectionPaths.get(section === 'search' ? 'home' : section);
+    const page = isFile ? path + 'index.html' : path;
+    if (section === 'search') return `${page}?search=${encodeURIComponent(id || '')}`;
+    return page + (hasId(id) ? `?id=${encodeURIComponent(id)}` : '');
+  }
+
+  function getRoute(target) {
+    if (target.protocol !== archiveRoot.protocol || target.host !== archiveRoot.host) return null;
+    const section = sectionsByPath.get(directoryPath(target.pathname));
+    if (!section) return null;
+    const search = section === 'home' && target.searchParams.has('search');
+    return { section, category: search ? 'search' : section, id: target.searchParams.get(search ? 'search' : 'id') };
+  }
+
+  function scriptList(doc, id) {
+    return [...doc.getElementById(id).content.querySelectorAll('script[src]')];
+  }
+
+  function readPage(doc, section) {
+    const content = doc.querySelector('#content');
+    if (doc.body.dataset.page !== section || !content) throw new Error(`Invalid archive page: ${section}`);
+    return {
+      title: doc.title,
+      description: doc.querySelector('meta[name="description"]').content,
+      content: [...content.children].filter(element => element.localName !== 'noscript')
+        .map(element => element.cloneNode(true)),
+      scripts: scriptList(doc, 'page-scripts'),
+    };
+  }
+
+  function loadPage(section) {
+    if (!pages.has(section)) {
+      const url = new URL(sectionPaths.get(section), archiveRoot);
+      pages.set(section, fetch(url).then(async response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const matches = (selector, attribute, expected) => {
+          const path = doc.querySelector(selector)?.getAttribute(attribute);
+          return path && new URL(path, archiveRoot).href === expected;
+        };
+        if (!matches('#archive-navigation', 'src', navigationScript) || !matches('link[rel="stylesheet"]', 'href', stylesheet)) {
+          throw new Error('The archive has been updated');
+        }
+        return readPage(doc, section);
+      }).catch(error => {
+        pages.delete(section);
+        throw error;
+      }));
+    }
+    return pages.get(section);
+  }
+
+  function loadScript(source) {
+    const url = new URL(source.getAttribute('src'), archiveRoot);
+    if (!scripts.has(url.href)) {
+      scripts.set(url.href, new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = url.href;
+        script.onload = resolve;
+        script.onerror = () => {
+          scripts.delete(url.href);
+          script.remove();
+          reject(new Error(`Could not load ${url}`));
+        };
+        document.head.append(script);
+      }));
+    }
+    return scripts.get(url.href);
+  }
+
+  async function loadReader() {
+    if (!reader) {
+      await Promise.all(scriptList(document, 'reader-scripts').map(loadScript));
+      reader ??= window.createArchiveReader({ main, href, navigateArchive });
+    }
+    return reader;
+  }
+
+  function updateAddress(target, replace) {
+    try {
+      history[replace ? 'replaceState' : 'pushState'](null, '', target);
+      return true;
+    } catch (error) {
+      if (!isFile || error.name !== 'SecurityError') throw error;
+      location[replace ? 'replace' : 'assign'](target.href);
+      return false;
+    }
+  }
+
+  function navigateArchive(address) {
+    const target = new URL(address, archiveRoot);
+    const route = getRoute(target);
+    if (!route) return false;
+    if (isFile) {
+      target.pathname = new URL(href(route.section), archiveRoot).pathname;
+      if (target.pathname !== location.pathname) {
+        location.assign(target.href);
+        return true;
+      }
+    }
+    showPage(target, route, 'push');
+    return true;
+  }
+
+  async function showPage(target, route, mode) {
+    const request = ++revision;
+    if (!isFile) target.pathname = directoryPath(target.pathname);
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const usesReader = !['home', 'music'].includes(route.category);
+      let [page, app] = await Promise.all([loadPage(route.section), usesReader ? loadReader() : null]);
+      if (request !== revision) return;
+      const redirect = app?.redirect(route.category, route.id);
+      if (redirect) {
+        target = new URL(href(redirect.section, redirect.id), archiveRoot);
+        if (isFile) {
+          location[mode === 'push' ? 'assign' : 'replace'](target.href);
+          return;
+        }
+        route = getRoute(target);
+        page = await loadPage(route.section);
+      }
+      if (request !== revision) return;
+      await Promise.all(page.scripts.filter(script => !script.hasAttribute('data-detail') || hasId(route.id)).map(loadScript));
+      if (request !== revision) return;
+      const prepared = await app?.prepare(route.category, route.id);
+      if (request !== revision) return;
+      if (target.href !== location.href && !updateAddress(target, mode !== 'push')) return;
+      if (renderedAddress !== target.href) {
+        scrollPositions.set(renderedAddress, window.scrollY);
+        renderedAddress = target.href;
+      }
+      if (route.category !== 'story') returnFromStory = target.href;
+      window.dispatchEvent(new Event('archive:navigate'));
+      document.body.dataset.page = route.category;
+      skipLink.href = new URL('#content', target).href;
+      const navLink = navLinks.get(route.section);
+      if (navLink !== activeNavLink) {
+        activeNavLink?.removeAttribute('aria-current');
+        navLink.setAttribute('aria-current', 'page');
+        activeNavLink = navLink;
+      }
+      description.content = page.description;
+      if (mode !== 'initial' || usesReader) {
+        main.replaceChildren(...page.content.map(element => document.importNode(element, true)));
+        if (isFile) restoreFileLinks(main);
+      }
+      const title = app?.mount(route.category, route.id, prepared, () => navigateArchive(returnFromStory || href('home')));
+      if (route.category === 'music') window.mountSchoolMusic(main);
+      document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;
+      if (mode !== 'initial') {
+        window.scrollTo(0, mode === 'pop' ? (scrollPositions.get(target.href) ?? 0) : 0);
+        main.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      if (request !== revision) return;
+      console.error(error);
+      if (mode === 'push' && target.href !== location.href) location.assign(target.href);
+      else if (mode === 'pop') location.reload();
+      else {
+        const notice = document.createElement('p');
+        notice.className = 'notice';
+        notice.setAttribute('role', 'alert');
+        notice.textContent = '無法載入圖鑑資料。請確認網站資料夾完整後重新整理。';
+        main.append(notice);
+      }
+    } finally {
+      if (request === revision) {
+        main.removeAttribute('aria-busy');
+        document.documentElement.removeAttribute('data-opening-search');
+      }
+    }
+  }
+
+  function restoreFileLinks(container) {
+    for (const anchor of container.querySelectorAll('a[href]')) {
+      const target = new URL(anchor.href);
+      const section = getRoute(target)?.section;
+      if (section) {
+        target.pathname = new URL(href(section), archiveRoot).pathname;
+        anchor.href = target.href;
+      }
+    }
+  }
+
+  const initialTarget = new URL(location.href);
+  const initialRoute = getRoute(initialTarget);
+  pages.set(initialRoute.section, readPage(document, initialRoute.section));
+  if (isFile) restoreFileLinks(document);
+
+  skipLink.addEventListener('click', event => {
+    event.preventDefault();
+    main.focus();
+  });
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target.closest('a[href]');
+    if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
+    if (!anchor.getAttribute('href').startsWith('#') && navigateArchive(anchor.href)) event.preventDefault();
+  });
+  window.addEventListener('popstate', () => {
+    const target = new URL(location.href);
+    const route = getRoute(target);
+    if (route) showPage(target, route, 'pop');
+  });
+  showPage(initialTarget, initialRoute, 'initial');
+})();

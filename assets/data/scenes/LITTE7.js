@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["LITTE7"] = {"lines":[["警告","「藥劑混和具高度危險性，以下步驟必須嚴格遵守：\n\n一、硫酸倒入水中，不可反之。\n二、酒精燈點燃........（略）」",null]],"conversations":[{"title":"警告：藥劑混和具高度危險性，以下步驟必須嚴格遵守： 一、硫…","group":"調查時","lines":[0],"periods":[[]],"id":"dialogue-1"}],"npcs":[],"objects":[{"event":2,"x":16,"y":6,"name":"相關對話","rect":null,"conversations":[0],"periods":[[]]}]};

@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["BEAKR"] = {"lines":[],"conversations":[],"npcs":[],"objects":[{"event":1,"x":11,"y":6,"name":"學生會館2","rect":[1,2834,535,50,41],"offset":[-10,-21],"conversations":[],"periods":[[]]}]};

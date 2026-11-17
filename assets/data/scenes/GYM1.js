@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["GYM1"] = {"lines":[["高天翔","『垃圾桶 .... 是空的。』",null]],"conversations":[{"title":"高天翔：垃圾桶 .... 是空的。","group":"調查時","lines":[0],"periods":[[]],"id":"dialogue-1"}],"npcs":[],"objects":[{"event":1,"x":13,"y":14,"name":"相關對話","rect":null,"conversations":[0],"periods":[[]]}]};

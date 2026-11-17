@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["INST4"] = {"lines":[],"conversations":[],"npcs":[{"x":7,"y":7,"name":"菊月","rect":[1,442,606,25,37],"offset":[-10,-17],"conversations":[],"periods":[[]]}],"objects":[{"event":1,"x":9,"y":10,"name":"學生會館5","rect":[1,2203,535,26,46],"offset":[-11,-26],"conversations":[],"periods":[[]]}]};
