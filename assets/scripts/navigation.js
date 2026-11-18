@@ -119,7 +119,7 @@
     }
   }
 
-  function navigateArchive(address, restoreScroll = false) {
+  function navigateArchive(address, restoreScroll = false, source = null) {
     const target = new URL(address, archiveRoot);
     const route = getRoute(target);
     if (!route) return false;
@@ -130,13 +130,16 @@
         return true;
       }
     }
-    showPage(target, route, 'push', restoreScroll);
+    showPage(target, route, 'push', restoreScroll, source);
     return true;
   }
 
-  async function showPage(target, route, mode, restoreScroll = false) {
+  async function showPage(target, route, mode, restoreScroll = false, source = null) {
     const request = ++revision;
     if (!isFile) target.pathname = directoryPath(target.pathname);
+    main.querySelector('[data-opening-story]')?.removeAttribute('data-opening-story');
+    const chapterLink = route.category === 'story' && source?.matches('.walkthrough-step h3 a') ? source : null;
+    chapterLink?.setAttribute('data-opening-story', '');
     main.setAttribute('aria-busy', 'true');
     try {
       const playingStory = route.category === 'story' && hasId(route.id);
@@ -206,6 +209,7 @@
       }
     } finally {
       if (request === revision) {
+        chapterLink?.removeAttribute('data-opening-story');
         main.removeAttribute('aria-busy');
         document.documentElement.removeAttribute('data-opening-search');
       }
@@ -236,7 +240,7 @@
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const anchor = event.target.closest('a[href]');
     if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
-    if (!anchor.getAttribute('href').startsWith('#') && navigateArchive(anchor.href)) event.preventDefault();
+    if (!anchor.getAttribute('href').startsWith('#') && navigateArchive(anchor.href, false, anchor)) event.preventDefault();
   });
   window.addEventListener('popstate', () => {
     const target = new URL(location.href);

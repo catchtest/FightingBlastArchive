@@ -645,7 +645,7 @@ body:has(.record-shell) { background: #ece8dc; }
 .record-shell .equipment-source + .equipment-source { margin-top: 4px; }
 .record-shell .record-section > .equipment-source { padding-block: 8px; border-bottom: 1px solid var(--leaf-rule); }
 .record-shell .record-section > h2 + .equipment-source { border-top: 1px solid var(--leaf-rule-strong); }
-.record-shell .source-tag {
+.source-tag {
   display: inline-block;
   flex: none;
   padding: 1px 6px;
@@ -657,12 +657,12 @@ body:has(.record-shell) { background: #ece8dc; }
   font-weight: 400;
   line-height: 1.35;
 }
-.record-shell .source-tag[data-kind="劇情取得"] { color: #97463e; border-color: #e8bcb4; background: #fbece8; }
-.record-shell .source-tag:is([data-kind="商店購買"], [data-kind="販賣機"]) { color: #32658e; border-color: #b7cfe4; background: #eaf3fb; }
-.record-shell .source-tag:is([data-kind="初始裝備"], [data-kind="初始習得"]) { color: #3f704b; border-color: #bad4bc; background: #edf6e9; }
-.record-shell .source-tag[data-kind="升級習得"] { color: #806013; border-color: #e3ce8d; background: #fff5d5; }
-.record-shell .source-tag:is([data-kind="戰鬥掉落"], [data-kind="兌換"]) { color: #745591; border-color: #d4c0e6; background: #f3ecfa; }
-.record-shell .source-tag[data-kind="撿拾"] { color: #34756f; border-color: #b1d8d2; background: #e9f6f3; }
+.source-tag:is([data-kind="劇情取得"], [data-kind="主線"], [data-kind="頭目戰"]) { color: #97463e; border-color: #e8bcb4; background: #fbece8; }
+.source-tag:is([data-kind="商店購買"], [data-kind="販賣機"], [data-kind="支線"]) { color: #32658e; border-color: #b7cfe4; background: #eaf3fb; }
+.source-tag:is([data-kind="初始裝備"], [data-kind="初始習得"], [data-kind="裝備"]) { color: #3f704b; border-color: #bad4bc; background: #edf6e9; }
+.source-tag[data-kind="升級習得"] { color: #806013; border-color: #e3ce8d; background: #fff5d5; }
+.source-tag:is([data-kind="戰鬥掉落"], [data-kind="兌換"]) { color: #745591; border-color: #d4c0e6; background: #f3ecfa; }
+.source-tag[data-kind="撿拾"] { color: #34756f; border-color: #b1d8d2; background: #e9f6f3; }
 .record-shell a:not(.paper-return), .record-shell :is(.record-line, .record-section) .chip, .record-row-name { font-weight: 850; color: #35677c; text-decoration: none; text-underline-offset: .2em; }
 .record-shell a:not(.paper-return):is(:hover, :focus-visible), .record-shell :is(.record-line, .record-section) .chip:is(:hover, :focus-visible), .record-row-name:is(:hover, :focus-visible) { color: #234f65; text-decoration: underline; }
 .record-shell .learning-table .sheet th:first-child { width: 11em; }
@@ -929,18 +929,20 @@ body:has(.record-shell) { background: #ece8dc; }
 .walkthrough h2 { color: var(--deep); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .walkthrough [id] { scroll-margin-top: 12px; }
 .walkthrough h3 { font-size: 1.15rem; }
-.walkthrough a { color: var(--forest); }
-.walkthrough a:hover { color: var(--rust); }
+.walkthrough a { color: #185b88; text-decoration: none; }
+.walkthrough a:is(:hover, :focus-visible) { color: var(--rust); text-decoration: underline; }
 .walkthrough ul { margin-block: 7px 0; padding-inline-start: 1.4em; }
 .walkthrough li + li { margin-top: 5px; }
-.walkthrough-marker, .walkthrough-jumps a {
+.walkthrough .source-tag { white-space: nowrap; }
+.walkthrough-step li > .source-tag, .walkthrough-boss h4 .source-tag:first-child { margin-inline-end: .4em; }
+.walkthrough-equipment .walkthrough-marker {
   position: relative;
   isolation: isolate;
   display: inline-block;
   color: var(--deep);
   white-space: nowrap;
 }
-.walkthrough-marker::before, .walkthrough-jumps a::before {
+.walkthrough-equipment .walkthrough-marker::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -951,19 +953,22 @@ body:has(.record-shell) { background: #ece8dc; }
   clip-path: polygon(1% 7%, 99% 0, 98% 87%, 0 100%);
   transform: rotate(var(--stroke-angle, -1.4deg));
 }
-.route-marker { --stroke-color: #d3e6ca; --stroke-height: .57em; --stroke-bottom: .24em; }
 .gear-marker { --stroke-color: #cde5e9; --stroke-angle: 1.2deg; --stroke-bottom: .32em; }
 .side-marker { --stroke-color: #e9d9ee; --stroke-height: .73em; --stroke-bottom: .18em; }
-.secret-marker { --stroke-color: #f9e7a7; --stroke-angle: .9deg; --stroke-bottom: .26em; }
-.boss-marker { --stroke-color: #f4cfbc; --stroke-angle: 1.6deg; }
-#day-2 { --stroke-color: #f6dfad; --stroke-bottom: .02em; --stroke-angle: 1.2deg; }
-#day-3 { --stroke-color: #dfd4ed; --stroke-height: .56em; --stroke-bottom: .18em; }
 .walkthrough-jumps { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; }
-.walkthrough-jumps a { font-weight: 700; padding-inline: .15em; }
-.walkthrough-jumps a:nth-child(2) { --stroke-color: #f6dfad; --stroke-bottom: .24em; --stroke-angle: 1.3deg; }
-.walkthrough-jumps a:nth-child(3) { --stroke-color: #dfd4ed; --stroke-bottom: .30em; --stroke-height: .54em; }
+.walkthrough-jumps a { font-weight: 650; }
 .walkthrough > section { margin-top: 30px; }
 .walkthrough-step { padding-block: 14px; border-bottom: 1px solid #e6dfd0; }
+.walkthrough-step h3 a { font-weight: 750; }
+.walkthrough-step h3 a[data-opening-story] { cursor: progress; }
+.walkthrough-step h3 a[data-opening-story]::after {
+  content: "開啟劇情中…";
+  display: inline-block;
+  margin-inline-start: .65em;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 400;
+}
 .walkthrough-boss {
   margin-top: 12px;
   padding: 8px 12px 9px;
@@ -971,22 +976,26 @@ body:has(.record-shell) { background: #ece8dc; }
   background: #fbf1e8;
 }
 .walkthrough-boss h4 { margin: 0; color: var(--deep); }
-.walkthrough-boss h4 .boss-marker { font-size: .86rem; margin-right: .4em; }
-.walkthrough-boss a { color: #784c37; }
+.walkthrough-battle-outcome { margin-inline-start: .6em; }
 .walkthrough-boss-body { display: flex; align-items: center; gap: 8px 12px; }
 .walkthrough-boss-sprite {
   --sprite-scale: 1;
+  align-self: flex-start;
   flex: none;
 }
+.walkthrough-boss-sprite > :is(.pixel-sprite, img) { image-rendering: pixelated; }
+.walkthrough-boss-sprite > img { width: auto; height: auto; max-width: none; }
 .walkthrough-boss-details { min-width: 0; font-size: .94rem; overflow-wrap: anywhere; }
 .walkthrough-boss-details strong { color: #684c3a; margin-right: .3em; }
 .walkthrough-boss-stats { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }
 .walkthrough-checklist { margin-top: 14px; padding: 12px 16px; background: #f4f0e2; border-left: 3px solid #dfc681; }
 .walkthrough-checklist h4 { color: var(--deep); margin: 0 0 5px; }
 .walkthrough-checklist p:last-child { margin-top: 8px; }
-.walkthrough-weapons { background: #edf4f2; border-color: #aacbc6; }
-.walkthrough-weapons h2 { margin-bottom: 8px; }
-.walkthrough-weapons h3 { margin-top: 14px; }
+.walkthrough-equipment { background: #edf4f2; border-color: #aacbc6; }
+.walkthrough-equipment h2 { margin-bottom: 8px; }
+.walkthrough-equipment h3 { margin-top: 14px; }
+.walkthrough-armor { background: #f0f4e9; border-color: #becdaa; }
+.walkthrough-accessories { background: #f5eff7; border-color: #d7c4df; }
 .roster.binder-paper .roster-grid { --sprite-scale: 1; row-gap: 34px; }
 .roster.binder-paper .roster-grid > li { min-width: 0; }
 .roster.binder-paper .roster-entry { min-width: 0; width: min(100%, calc(var(--roster-photo-width) + 34px)); margin-inline: auto; padding-bottom: 0; gap: 0; }
