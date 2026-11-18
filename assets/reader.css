@@ -851,6 +851,7 @@ body:has(.record-shell) { background: #ece8dc; }
   inset: -32px 0 4px;
   background: var(--note);
 }
+.nav-link[data-page-link="walkthrough"] { --note: #efbc94; --lift: -2px; --tilt: 1deg; }
 .nav-link[data-page-link="story"] { --note: #e6cce2; --lift: -4px; --tilt: -1deg; }
 .nav-link[data-page-link="maps"] { --note: #b9d9bb; --lift: -5px; --tilt: 1deg; z-index: 6; }
 .nav-link[data-page-link="characters"] { --note: #f0bcb4; --lift: -2px; --tilt: -1deg; z-index: 5; }
@@ -923,6 +924,23 @@ body:has(.record-shell) { background: #ece8dc; }
 .record-shell .paper-return:is(:hover, :focus-visible) { color: #493224; background: #e7baa8; text-decoration: none; }
 .roster.binder-paper { --hole-bg: var(--paper); max-width: 1200px; }
 .collection-paper { --hole-bg: var(--paper); max-width: 1200px; margin-inline: auto; }
+.walkthrough { max-width: 1000px; line-height: 1.75; }
+.walkthrough h1 { color: var(--deep); margin-bottom: 6px; }
+.walkthrough h2 { color: var(--deep); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.walkthrough [id] { scroll-margin-top: 12px; }
+.walkthrough h3 { font-size: 1.15rem; }
+.walkthrough a { color: var(--forest); }
+.walkthrough a:hover { color: var(--rust); }
+.walkthrough ul { margin-block: 7px 0; padding-inline-start: 1.4em; }
+.walkthrough li + li { margin-top: 5px; }
+.walkthrough li > strong { color: var(--deep); }
+.walkthrough-jumps { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; }
+.walkthrough-jumps a { font-weight: 700; }
+.walkthrough > section, .walkthrough-sources { margin-top: 30px; }
+.walkthrough-step { padding-block: 14px; border-bottom: 1px solid #e6dfd0; }
+.walkthrough-checklist { margin-top: 14px; padding: 12px 16px; background: #f2f0e5; border-left: 3px solid var(--line); }
+.walkthrough-checklist h4 { color: var(--deep); margin: 0 0 5px; }
+.walkthrough-checklist p:last-child, .walkthrough-sources p { margin-top: 8px; }
 .roster.binder-paper .roster-grid { --sprite-scale: 1; row-gap: 34px; }
 .roster.binder-paper .roster-grid > li { min-width: 0; }
 .roster.binder-paper .roster-entry { min-width: 0; width: min(100%, calc(var(--roster-photo-width) + 34px)); margin-inline: auto; padding-bottom: 0; gap: 0; }
@@ -966,17 +984,20 @@ a.album-link:is(:hover, :focus-visible) .album-photo { border-color: #91a89c; bo
 .album-image img { max-width: none; width: auto; height: auto; image-rendering: pixelated; }
 .album-photo figcaption { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding-top: 10px; font-size: 1.05rem; font-weight: 700; }
 .album-photo figcaption small { color: #8b8b7d; font-size: .75rem; font-weight: 400; }
-@media (680px < width <= 910px) { .nav-link { flex-basis: 80px; padding-inline: 8px; } }
+@media (760px < width <= 1060px) { .nav-link { flex-basis: 80px; padding-inline: 8px; } }
 
 @media (prefers-reduced-motion: reduce) { .nav-link { transition: none; } }
 
-@media (max-width: 680px) {
-  .shell { width: calc(100% - 20px); }
+@media (max-width: 760px) {
   .nav-notes { flex-wrap: wrap; gap: 4px; }
   .nav-link { flex-basis: calc((100% - 16px) / 5); min-height: 40px; padding: 5px 2px; font-size: .875rem; transform: none; }
   .nav-link + .nav-link { margin-left: 0; }
   .nav-link::before, .nav-link svg { display: none; }
   .nav-link:is(:hover, :focus-visible) { transform: none; }
+}
+
+@media (max-width: 680px) {
+  .shell { width: calc(100% - 20px); }
   .binder-paper { --binder-gutter: 20px; padding: 16px 12px 22px calc(var(--binder-gutter) + 6px); }
   .binder-paper::before { left: 2px; }
   .content.shell:has(> .record-shell, > .roster, > .collection-paper) { width: calc(100% - 20px); }

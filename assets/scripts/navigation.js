@@ -119,7 +119,7 @@
     }
   }
 
-  function navigateArchive(address) {
+  function navigateArchive(address, restoreScroll = false) {
     const target = new URL(address, archiveRoot);
     const route = getRoute(target);
     if (!route) return false;
@@ -130,17 +130,17 @@
         return true;
       }
     }
-    showPage(target, route, 'push');
+    showPage(target, route, 'push', restoreScroll);
     return true;
   }
 
-  async function showPage(target, route, mode) {
+  async function showPage(target, route, mode, restoreScroll = false) {
     const request = ++revision;
     if (!isFile) target.pathname = directoryPath(target.pathname);
     main.setAttribute('aria-busy', 'true');
     try {
       const playingStory = route.category === 'story' && hasId(route.id);
-      const usesReader = playingStory || !['home', 'music', 'story'].includes(route.category);
+      const usesReader = playingStory || !['home', 'walkthrough', 'music', 'story'].includes(route.category);
       let [page, app] = await Promise.all([loadPage(route.section), usesReader ? loadReader() : null]);
       if (request !== revision) return;
       const redirect = app?.redirect(route.category, route.id);
@@ -179,13 +179,18 @@
         main.replaceChildren(...page.content.map(element => document.importNode(element, true)));
         if (isFile) restoreFileLinks(main);
       }
-      const title = app?.mount(route.category, route.id, prepared, () => navigateArchive(returnFromStory || href('home')));
+      const title = app?.mount(route.category, route.id, prepared, () => navigateArchive(returnFromStory || href('home'), true));
       if (route.category === 'music') window.mountSchoolMusic(main);
       if (route.category === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
       document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;
       if (mode !== 'initial') {
-        window.scrollTo(0, mode === 'pop' ? (scrollPositions.get(target.href) ?? 0) : 0);
-        main.focus({ preventScroll: true });
+        const savedScroll = mode === 'pop' || restoreScroll ? scrollPositions.get(target.href) : undefined;
+        const fragment = route.category === 'walkthrough' && target.hash
+          ? document.getElementById(target.hash.slice(1))
+          : null;
+        if (fragment && savedScroll === undefined) fragment.scrollIntoView();
+        else window.scrollTo(0, savedScroll ?? 0);
+        (fragment || main).focus({ preventScroll: true });
       }
     } catch (error) {
       if (request !== revision) return;
