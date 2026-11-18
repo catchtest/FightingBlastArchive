@@ -50,7 +50,8 @@
     button.addEventListener('click', event => { event.stopPropagation(); next(); });
     return {
       stage, button, resize,
-      show(line, toLast = false) {
+      get page() { return stage.hidden ? 0 : page; },
+      show(line, toLast = false, startPage = 0) {
         stage.hidden = !line;
         if (!line) return;
         speaker.textContent = line.speaker || '';
@@ -62,7 +63,7 @@
         portrait.innerHTML = markup;
         lines.textContent = line.text || '';
         lines.dataset.leadingQuote = String(/^[『「]/u.test(lines.textContent));
-        page = 0;
+        page = startPage;
         resize(toLast);
       },
       turn(direction, instant = false) {

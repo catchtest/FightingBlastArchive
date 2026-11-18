@@ -41,7 +41,8 @@
     if (!section) return null;
     const search = section === 'home' && target.searchParams.has('search');
     return { section, category: search ? 'search' : section,
-      id: target.searchParams.get(search ? 'search' : 'id'), frame: target.searchParams.get('frame') };
+      id: target.searchParams.get(search ? 'search' : 'id'),
+      frame: target.searchParams.get('frame'), page: target.searchParams.get('page') };
   }
 
   function scriptList(doc, id) {
@@ -110,7 +111,7 @@
 
   function updateAddress(target, replace) {
     try {
-      history[replace ? 'replaceState' : 'pushState'](null, '', target);
+      history[replace ? 'replaceState' : 'pushState'](replace ? history.state : null, '', target);
       return true;
     } catch (error) {
       if (!isFile || error.name !== 'SecurityError') throw error;
@@ -159,11 +160,15 @@
       if (request !== revision) return;
       await Promise.all(page.scripts.filter(script => !script.hasAttribute('data-detail') || hasId(route.id)).map(loadScript));
       if (request !== revision) return;
-      const prepared = await app?.prepare(route.category, route.id, route.frame);
+      const progress = playingStory && mode !== 'push' ? history.state?.storyPosition : null;
+      const prepared = await app?.prepare(route.category, route.id, { frame: route.frame, page: route.page }, progress);
       if (request !== revision) return;
       if (target.href !== location.href && !updateAddress(target, mode !== 'push')) return;
       if (renderedAddress !== target.href) {
-        scrollPositions.set(renderedAddress, window.scrollY);
+        scrollPositions.set(renderedAddress, {
+          top: window.scrollY,
+          mapLeft: main.querySelector('.atlas-viewport')?.scrollLeft
+        });
         renderedAddress = target.href;
       }
       if (route.category !== 'story') returnFromStory = target.href;
@@ -182,6 +187,7 @@
         main.replaceChildren(...page.content.map(element => document.importNode(element, true)));
         if (isFile) restoreFileLinks(main);
       }
+      if (mode !== 'initial') window.scrollTo(0, 0);
       const title = app?.mount(route.category, route.id, prepared, () => navigateArchive(returnFromStory || href('home'), true));
       if (route.category === 'music') window.mountSchoolMusic(main);
       if (route.category === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
@@ -191,8 +197,11 @@
         const fragment = route.category === 'walkthrough' && target.hash
           ? document.getElementById(target.hash.slice(1))
           : null;
-        if (fragment && savedScroll === undefined) fragment.scrollIntoView();
-        else window.scrollTo(0, savedScroll ?? 0);
+        if (savedScroll) {
+          const viewport = main.querySelector('.atlas-viewport');
+          if (viewport && savedScroll.mapLeft !== undefined) viewport.scrollLeft = savedScroll.mapLeft;
+          window.scrollTo(0, savedScroll.top);
+        } else if (fragment) fragment.scrollIntoView();
         (fragment || main).focus({ preventScroll: true });
       }
     } catch (error) {

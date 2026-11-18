@@ -3,8 +3,10 @@
 window.renderArchiveDetails = function ({
   archive, main, h, list, defined, local, href, link, notice, number, img, sceneLink, isRecruitable,
   actorLink, recordLinks, fields, table, media, itemIndex, skillIndex, personIndex, sceneIndex,
-  enemyIndex, actors, people, statusIcon, genderIcon, skillPower, attributeIcon, attributeLabel, itemUseLabel
+  enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel
 }) {
+  const battleWidth = 320;
+  const battleHeight = 200;
   const technical = ['名稱', '編號', '動畫型態', '影響旗標', '學得特技總數', '人物說明', '可裝備者', '初期武器', '初期防具', '初期飾物', '說明', '姓別', '防禦相性', '姓別相性', '性別相性'];
   const peopleNames = new Map(people.map(person => [person.name, person]));
   const itemNames = new Map(list(archive.items).map(item => [item.name, item]));
@@ -30,10 +32,10 @@ window.renderArchiveDetails = function ({
     const zoomOptions = [['1', '1×'], ['2', '2×'], ['3', '3×'], ['fit', '適合寬度'], ['window', '適合視窗']];
     return `<section class="record-motion animation-viewer">
       <header class="record-motion-heading"><h2>${h(title)}</h2>
-        <label class="animation-scale"><span class="visually-hidden">動畫倍率</span><select data-scale>${zoomOptions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+        <label class="animation-scale"><span class="visually-hidden">動畫倍率</span><select data-scale>${zoomOptions.map(([value, label]) => `<option value="${value}"${value === '2' ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       </header>
       ${picker}
-      <div class="pixel-stage battle-stage" tabindex="0" aria-label="戰鬥動畫">${img(clips[0].image, clips[0].label, 'width="640" height="400"', false)}</div>
+      <div class="pixel-stage battle-stage" tabindex="0" aria-label="戰鬥動畫">${img(clips[0].image, clips[0].label, `width="${battleWidth}" height="${battleHeight}"`, false)}</div>
     </section>`;
   }
 
@@ -45,15 +47,13 @@ window.renderArchiveDetails = function ({
     const stage = viewer.querySelector('.battle-stage');
     const image = stage.querySelector('img');
     let selected = viewer.querySelector('[data-action][aria-current]');
-    if (window.matchMedia('(max-width: 680px)').matches) scale.value = 'fit';
-
     function size() {
       const mode = scale.value;
       const fit = mode === 'fit' || mode === 'window';
-      let width = fit ? viewer.clientWidth : 640 * Number(mode);
+      let width = fit ? viewer.clientWidth : battleWidth * Number(mode);
       if (mode === 'window') {
         const controlsHeight = stage.getBoundingClientRect().top - viewer.getBoundingClientRect().top;
-        width = Math.min(width, Math.max(1, window.innerHeight - controlsHeight - 16) * 640 / 400);
+        width = Math.min(width, Math.max(1, window.innerHeight - controlsHeight - 16) * battleWidth / battleHeight);
       }
       stage.style.setProperty('--battle-width', `${width}px`);
       stage.classList.toggle('battle-stage--zoomed', mode === '2' || mode === '3');
@@ -158,7 +158,7 @@ window.renderArchiveDetails = function ({
   }
 
   function recordLine(title, content) {
-    return content ? `<div class="record-line"><dt>${h(title)}</dt><dd>${content}</dd></div>` : '';
+    return content ? `<div class="record-line"><dt><span class="record-label">${h(title)}</span></dt><dd>${content}</dd></div>` : '';
   }
 
   function recordProfile(visual, summary) {
@@ -170,11 +170,11 @@ window.renderArchiveDetails = function ({
     return text ? `<p class="record-note">${h(text)}</p>` : '';
   }
 
-  function statStrip(title, pairs, attributeIcons = true) {
+  function statStrip(title, pairs) {
     const visible = pairs.filter(([, value]) => defined(value) && value !== '無');
     return visible.length ? `<section class="record-stats">${title ? `<h2>${h(title)}</h2>` : ''}
       <dl class="stat-strip">${visible.map(([label, value, columns]) =>
-        `<div class="stat-chip${columns === 2 ? ' stat-chip-double' : label === '特效' || String(value).length > 24 ? ' stat-chip-wide' : ''}"><dt>${h(label)}</dt><dd>${label === '屬性' && attributeIcons ? attributeLabel(value) : h(value)}</dd></div>`).join('')}</dl></section>` : '';
+        `<div class="stat-chip${columns === 2 ? ' stat-chip-double' : label === '特效' || String(value).length > 24 ? ' stat-chip-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${h(value)}</dd></div>`).join('')}</dl></section>` : '';
   }
 
   function valuesFor(record, keys) {
@@ -196,13 +196,12 @@ window.renderArchiveDetails = function ({
     const effects = [['使用', '使用特效'], ['裝備', '攻擊附帶'], ['裝備效果', '裝備效果']].map(([kind, label]) => [label, list(record.effects)
       .filter(effect => effect.kind === kind)
       .map(effect => defined(effect.rate) ? `${effect.name}（基礎 ${effect.rate}%）` : effect.name).join('、'), 2]);
-    return statStrip('能力與用途', [...bonuses, ...values, ['目標', record.targetLabel], ...effects], false);
+    return statStrip('能力與用途', [...bonuses, ...values, ['目標', record.targetLabel], ...effects]);
   }
 
   function restFields(record, omitted = []) {
     const values = { ...record.fields };
     if (!defined(values['性別']) && defined(values['姓別'])) values['性別'] = values['姓別'];
-    if (values['性別'] === '無') values['性別'] = '無性別';
     return fields(values, [...technical, ...omitted]);
   }
 
@@ -220,11 +219,12 @@ window.renderArchiveDetails = function ({
     ];
     const body = groups.map(([title, pairs]) => {
       const cells = pairs.filter(([, value]) => defined(value));
-      return cells.length ? `<section class="affinity-group${title === '性別相性' ? ' affinity-group--gender' : ''}" aria-label="${h(title)}"><dl class="affinity-grid">
+      const isGender = title === '性別相性';
+      return cells.length ? `<section class="affinity-group${isGender ? ' affinity-group--gender' : ''}" aria-label="${h(title)}"><dl class="affinity-grid">
         ${cells.map(([type, ratio]) => {
           const value = Number(String(ratio).replace(/%$/, ''));
           const level = value > 100 ? 'high' : value < 100 ? 'low' : 'neutral';
-          return `<div class="affinity-cell" data-level="${level}"><dt>${title === '狀態相性' ? statusIcon(type) : title === '性別相性' ? genderIcon(type) : attributeIcon(type)}<span>${h(type)}</span></dt>
+          return `<div class="affinity-cell" data-level="${level}"><dt>${isGender ? genderIcon(type) : ''}<span class="record-label">${h(type)}</span></dt>
             <dd>${h(String(ratio).endsWith('%') ? ratio : `${ratio}%`)}</dd></div>`;
         }).join('')}
       </dl></section>` : '';
@@ -248,19 +248,26 @@ window.renderArchiveDetails = function ({
 
   function actorSummary(actor) {
     if (!actor) return '';
-    const rateLabels = { '出現率': '攻擊特效機率', '使用機率': '必殺技使用率' };
-    const summaryFields = Object.fromEntries(Object.entries(actor.fields || {})
-      .filter(([key]) => key !== '出現率' || (defined(actor.fields['打擊特效']) && actor.fields['打擊特效'] !== '無'))
-      .map(([key, value]) => [rateLabels[key] || key, rateLabels[key] && defined(value) ? `${value}%` : value]));
+    const { 性別, 必殺率, 打擊屬性, 打擊特效, 出現率, ...otherFields } = actor.fields || {};
+    const summaryFields = {
+      性別,
+      必殺率,
+      普攻屬性: 打擊屬性,
+      普攻特效: defined(打擊特效) && 打擊特效 !== '無' && defined(出現率) ? `${打擊特效} (${出現率}%)` : 打擊特效,
+      ...otherFields
+    };
     return statStrip('戰鬥能力', valuesFor(actor, combatFields)) +
-      restFields({ ...actor, fields: summaryFields }, [...combatFields.map(([key]) => key), '特攻數量', '得到物品', '得到率']);
+      restFields({ ...actor, fields: summaryFields }, [...combatFields.map(([key]) => key), '特攻數量', '使用機率', '得到物品', '得到率']);
   }
 
   function actorRecords(actor, locations = true, related = '', includeSkills = true) {
     if (!actor) return '';
     const drop = itemIndex.get(String(actor.drop));
     const rate = actor.fields?.['得到率'];
+    const rateValue = actor.fields?.['使用機率'];
+    const skillRate = includeSkills && defined(rateValue) ? `${h(rateValue)}%` : '';
     const rows = recordLine('掉落物', drop && Number(rate) > 0 ? `${itemLink(drop.id)} · ${h(rate)}%` : '') +
+      recordLine('必殺技使用率', skillRate) +
       (locations ? recordLine('出現地點', locationLinks(actor)) : '') +
       (includeSkills ? recordLine('必殺技', recordLinks('skills', actor.skills, skillIndex)) : '') + related;
     return rows ? `<dl class="record-lines">${rows}</dl>` : '';
@@ -284,7 +291,7 @@ window.renderArchiveDetails = function ({
       `<p>${sceneIndex.has(row.scene) ? sceneLink(row.scene) + ' · ' : ''}${h(row.note)}</p>`).join('');
     const training = list(person.learnedSkills).flatMap(entry => {
       const skill = skillIndex.get(String(entry.id));
-      return skill ? [[link('skills', skill.id, skill.name), attributeLabel(skill.fields?.['必殺技屬性'] || '—'),
+      return skill ? [[link('skills', skill.id, skill.name), h(skill.fields?.['必殺技屬性'] || '—'),
         h(skillPower(skill.fields?.['威力'])), h(skill.targetLabel || '—'), sourceList(entry.sources)]] : [];
     });
     const gender = battle?.fields?.['性別'] || person.fields?.['性別'] || person.fields?.['姓別'] || '';

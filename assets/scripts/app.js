@@ -138,38 +138,16 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   }
 
   // Original SVG symbols for the archive, separate from the game's pixel art.
-  const statusPaths = {
-    '出血': '<path d="M12 3c-2 3-6 7-6 11a6 6 0 0 0 12 0c0-4-4-8-6-11Z"/><path d="M9 14a3 3 0 0 0 3 3"/>',
-    '麻痺': '<path d="m13 2-8 12h6l-1 8 9-13h-6z"/>',
-    '震驚': '<circle cx="12" cy="13" r="7"/><path d="M12 9v5m0 3h.01M4 3l2 2m12 0 2-2M12 2v1"/>',
-    '混亂': '<path d="M12 12c0-3-5-3-5 0 0 5 10 5 10-1 0-8-15-8-15 1 0 7 10 11 17 6m-3 0h3v3"/>',
-    '吸血': '<path d="M14 3c-1.5 2.5-5 6-5 10a5 5 0 0 0 10 0c0-4-3.5-7.5-5-10ZM2 18h9m-3-3 3 3-3 3"/>',
-    '輔助': '<path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM12 8v8m-4-4h8"/>'
-  };
   const genderPaths = {
     '男': '<circle cx="9" cy="15" r="6"/><path d="m13.3 10.7 7-7M15 3h6v6"/>',
     '女': '<circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/>',
     '無': '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>'
   };
-  const attributePaths = {
-    '打擊': '<path d="m5 4 6 2-2 7-6-2zM8 13l5 8m1-13 3-4m0 8 5-1m-5 5 4 3"/>',
-    '斬擊': '<path d="m5 19 3-3m0-5 5 5m-3-3L18 3l3 1-1 3-10 8M3 21l3-1-2-2z"/>',
-    '突進': '<path d="M3 8h7M2 12h6m-5 4h7m3-12 9 8-9 8 3-8z"/>',
-    '亂舞': '<path d="M3 7c10-9 21 2 10 6S2 22 20 17M5 3 3 7l5 1m8 6 4 3-2 4"/>',
-    '能量': '<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3zM18 3l3 3M3 18l3 3"/>',
-    '補血': '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
-    '輔助': statusPaths['輔助'],
-    'ＨＰ吸收': '<path d="M15 3c-2 3-5 6-5 10a5 5 0 0 0 10 0c0-4-3-7-5-10ZM2 19h9m-3-3 3 3-3 3"/>',
-    'ＴＰ吸收': '<path d="m16 2-7 11h6l-1 7 8-12h-6zM2 19h8m-3-3 3 3-3 3"/>'
-  };
   function symbolIcon(path, kind) {
     return path ? `<svg class="inline-symbol ${kind}-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>` : '';
   }
-  const statusIcon = name => symbolIcon(statusPaths[name], 'status');
-  const genderIcon = name => symbolIcon(genderPaths[name === '無性別' ? '無' : name], 'gender');
-  const genderLabel = name => `<span class="icon-label" data-gender="${h(name === '無性別' ? '無' : name)}">${genderIcon(name)}<span>${h(name)}</span></span>`;
-  const attributeIcon = name => symbolIcon(attributePaths[name], 'attribute');
-  const attributeLabel = name => `<span class="icon-label">${attributeIcon(name)}<span>${h(name)}</span></span>`;
+  const genderIcon = name => symbolIcon(genderPaths[name], 'gender');
+  const genderLabel = name => `<span class="icon-label" data-gender="${h(name)}">${genderIcon(name)}<span>${h(name)}</span></span>`;
   function itemUseLabel(value) {
     if (['補血', '補TP', '全回復', '回復', '輔助'].includes(value)) return '治療';
     if (value === '能量') return '攻擊';
@@ -207,7 +185,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     return `<dl class="attributes">${entries.map(([label, value]) => {
       const text = Array.isArray(value) ? value.join('、') : String(value);
       const wide = text.includes('\n') || text.length > 50;
-      return `<div class="attribute${wide ? ' attribute-wide' : ''}"><dt>${h(label)}</dt><dd>${label === '性別' ? genderLabel(text) : label.endsWith('屬性') ? attributeLabel(text) : h(text)}</dd></div>`;
+      return `<div class="attribute${wide ? ' attribute-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${label === '性別' ? genderLabel(text) : h(text)}</dd></div>`;
     }).join('')}</dl>`;
   }
 
@@ -267,7 +245,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
 
   const recordColumns = {
     enemies: [
-      ['性別', 'gender', (_, values) => values['性別'] === '無' ? '無性別' : values['性別']],
+      ['性別', 'gender', (_, values) => values['性別']],
       ['HP', 'number', (_, values) => values.MHP ?? values.HP],
       ['TP', 'number', (_, values) => values.MTP ?? values.TP],
       ['攻擊', 'number', (_, values) => values['攻擊力']],
@@ -357,7 +335,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     const values = record.fields || {};
     const cells = recordColumns[section].map(([, type, getValue]) => {
       const value = getValue(record, values);
-      return `<td class="record-cell-${type}">${defined(value) ? (type === 'gender' ? genderLabel(value) : type === 'attribute' ? attributeLabel(value) : ['drop', 'skills'].includes(type) ? value : h(value)) : '<span class="record-cell-empty">—</span>'}</td>`;
+      return `<td class="record-cell-${type}">${defined(value) ? (type === 'gender' ? genderLabel(value) : ['drop', 'skills'].includes(type) ? value : h(value)) : '<span class="record-cell-empty">—</span>'}</td>`;
     }).join('');
     return `<tr${section === 'skills' ? ` data-side="${h(record.userSide)}"` : ''}>${imageHeaders[section] ? `<td class="record-cell-visual"><a class="record-row-visual" href="${href(section, record.id)}" aria-label="${h(titleOf(record))}">
       ${img(image, '', 'loading="lazy" decoding="async"') || ic(section, 24)}</a></td>` : ''}
@@ -614,8 +592,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     const [x, y] = list(route.arrival);
     const [cols, rows] = list(sceneIndex.get(route.target)?.grid);
     const target = href('maps', route.target);
+    const layer = route.arrivalLayer > 0 ? `&layer=${route.arrivalLayer}` : '';
     return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < cols && y < rows ?
-      `${target}&x=${x}&y=${y}` : target;
+      `${target}&x=${x}&y=${y}${layer}` : target;
   }
 
   function mapRoutes(scene) {
@@ -626,21 +605,36 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   }
 
   function routeChoices(route) {
-    const choices = new Map([[route.target, route]]);
-    for (const choice of list(route.variants)) {
-      if (sceneIndex.get(choice.target)?.image && !choices.has(choice.target)) choices.set(choice.target, choice);
-    }
-    return [...choices.values()];
+    const variants = list(route.variants).filter(choice => sceneIndex.get(choice.target)?.image);
+    return variants.length ? variants : [route];
   }
 
   function routeLabel(route) {
     return route.label || titleOf(sceneIndex.get(route.target));
   }
 
-  function routeMarker(route, index, cols, rows) {
+  function routeCenter(route, pickups, [tileWidth, tileHeight]) {
+    const points = list(route.points).length ? route.points : [[route.x, route.y]];
+    const door = pickups.find(pickup => list(route.events).includes(pickup.event) &&
+      points.some(([x, y]) => x === pickup.position[0] && y === pickup.position[1]) &&
+      list(pickup.offset).length === 2 && sheetFor(pickup.rect));
+    if (door) {
+      const [x, y] = door.position;
+      const [, , , width, height] = door.rect;
+      return [x + (door.offset[0] + width / 2) / tileWidth, y + (door.offset[1] + height / 2) / tileHeight];
+    }
+    return [0, 1].map(axis => {
+      const coordinates = points.map(point => point[axis]);
+      return (Math.min(...coordinates) + Math.max(...coordinates)) / 2;
+    });
+  }
+
+  function routeMarker(route, index, scene, pickups) {
     const multi = routeChoices(route).length > 1;
     const label = multi ? `${routeLabel(route)} ▾` : routeLabel(route);
-    const attributes = `class="atlas-hotspot" style="left:${(route.x + .5) / cols * 100}%;top:${(route.y + .5) / rows * 100}%"
+    const [cols, rows] = scene.grid;
+    const [x, y] = routeCenter(route, pickups, scene.tile);
+    const attributes = `class="atlas-hotspot" style="left:${x / cols * 100}%;top:${y / rows * 100}%"
       aria-label="${h(multi ? `選擇前往地點，${routeLabel(route)}` : `前往${routeLabel(route)}`)}"`;
     const content = `<span aria-hidden="true">↗</span><span class="atlas-hotspot-label">${h(label)}</span>`;
     return multi ? `<button type="button" ${attributes} data-route-choices="${index}" aria-haspopup="dialog">${content}</button>` :
@@ -654,8 +648,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     for (const button of main.querySelectorAll('[data-route-choices]')) {
       button.addEventListener('click', () => {
         const choices = routeChoices(routes[Number(button.dataset.routeChoices)]);
-        links.innerHTML = choices.map(choice =>
-          `<a class="chip" href="${entryUrl(choice)}">${h(mapLabels.get(choice.target) || routeLabel(choice))}</a>`).join('');
+        links.innerHTML = choices.map(choice => {
+          const name = mapLabels.get(choice.target) || routeLabel(choice);
+          const sharedMap = choices.some(other => other !== choice && other.target === choice.target);
+          const sharedPosition = sharedMap && choices.some(other => other !== choice && other.target === choice.target &&
+            other.arrival[0] === choice.arrival[0] && other.arrival[1] === choice.arrival[1]);
+          const position = sharedMap ? `（${choice.arrival.join(', ')}${sharedPosition ? `，圖層 ${choice.arrivalLayer}` : ''}）` : '';
+          return `<a class="chip" href="${entryUrl(choice)}">${h(name + position)}</a>`;
+        }).join('');
         dialog.showModal();
       });
     }
@@ -849,18 +849,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     });
   }
 
+  let mapEdgeColors = {};
+
   function atlasGraphic(scene, routes, npcs, pickups) {
     const [cols, rows] = list(scene.grid);
     const [tileWidth, tileHeight] = list(scene.tile);
     const width = cols * tileWidth;
     const height = rows * tileHeight;
     if (!local(scene.image) || !width || !height) return null;
+    const edgeColor = mapEdgeColors[scene.image];
+    const backdrop = edgeColor ? ` style="--map-edge-color:${edgeColor}"` : '';
     return {
       width, height, tileWidth, tileHeight,
-      html: `<div class="atlas-viewport" tabindex="0" aria-label="${h(`${titleOf(scene)}地圖，可捲動查看各處`)}">
+      html: `<div class="atlas-viewport"${backdrop} tabindex="0" aria-label="${h(`${titleOf(scene)}地圖，可捲動查看各處`)}">
         <div class="atlas-canvas" style="width:${width * 2}px;height:${height * 2}px;--atlas-zoom:2">
           ${img(scene.image, titleOf(scene), `class="atlas-map" width="${width}" height="${height}" decoding="async" draggable="false"`, false)}
-          ${routes.map((route, index) => routeMarker(route, index, cols, rows)).join('')}
+          ${routes.map((route, index) => routeMarker(route, index, scene, pickups)).join('')}
           ${npcs.map((npc, index) => npcMarker(npc, index, tileWidth, tileHeight)).join('')}
           ${pickups.map((pickup, index) => pickupMarker(pickup, index, tileWidth, tileHeight)).join('')}
         </div>
@@ -914,8 +918,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     }
 
     const initialPoint = arrival ? [x, y] : start ? [start.x, start.y] : null;
-    const initialCenter = initialPoint ? [(initialPoint[0] + .5) * graphic.tileWidth,
-      arrival ? (initialPoint[1] + .5) * graphic.tileHeight : undefined] : [graphic.width / 2];
+    const initialCenter = initialPoint ? [initialPoint[0] * graphic.tileWidth,
+      arrival ? initialPoint[1] * graphic.tileHeight : undefined] : [graphic.width / 2];
     resize(zoomPicker.value, initialCenter);
     zoomPicker.addEventListener('change', () => {
       mapZoom = zoomPicker.value;
@@ -1045,8 +1049,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     return null;
   }
 
-  async function prepare(category, id, frame) {
-    if (category === 'story') return window.prepareSchoolStory(id, frame, sceneIndex);
+  async function prepare(category, id, position, progress) {
+    if (category === 'story') return window.prepareSchoolStory(id, position, sceneIndex, progress);
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
       const nextMap = new Image();
@@ -1074,6 +1078,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       });
     } else if (category === 'maps' && (!id || sceneIndex.has(String(id))) && campus) {
       const scene = id ? sceneIndex.get(String(id)) : campus;
+      mapEdgeColors = JSON.parse(main.querySelector('[data-map-edge-colors]')?.dataset.mapEdgeColors || '{}');
       if (prepared === false) main.innerHTML = notice('無法讀取場景資料，請重新載入頁面。');
       else atlasDetail(scene);
       page = titleOf(scene);
@@ -1088,7 +1093,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
         details ??= window.renderArchiveDetails({
           archive, main, h, list, defined, local, href, link, notice, number, img, sceneLink, isRecruitable,
           actorLink, recordLinks, fields, table, media, itemIndex, skillIndex, personIndex, sceneIndex,
-          enemyIndex, actors, people, statusIcon, genderIcon, skillPower, attributeIcon, attributeLabel, itemUseLabel
+          enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel
         });
         const render = {
           characters: details.personDetail, enemies: details.enemyDetail, items: details.itemDetail, skills: details.skillDetail

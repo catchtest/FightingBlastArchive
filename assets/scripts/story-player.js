@@ -22,6 +22,7 @@ window.mountSchoolStoryIndex = function (main) {
   if (!chapter) return;
   const target = new URL(chapter.href);
   target.searchParams.set('frame', saved.frame);
+  if (Number.isInteger(saved.page) && saved.page > 0) target.searchParams.set('page', saved.page);
   const resume = document.createElement('a');
   resume.className = 'button story-resume';
   resume.href = target.href;
@@ -53,21 +54,30 @@ function loadStoryImage(images, path) {
   return images.get(path).ready;
 }
 
-window.prepareSchoolStory = async function (id, position, scenes) {
+window.prepareSchoolStory = async function (id, position, scenes, progress) {
   const chapters = window.SCHOOL_STORY;
   const stage = window.SCHOOL_STORY_STAGE;
   if (!chapters?.length || !stage) throw new Error('Story data is missing');
-  const chapter = chapters.find(entry => entry.id === id) || chapters[0];
-  const requested = Number(position);
-  const resume = position !== null && position !== '' && chapter.id === id &&
-    Number.isInteger(requested) && Boolean(chapter.frames[requested]);
-  const offset = resume ? requested : 0;
+  const savedChapter = Number.isSafeInteger(progress?.frame) &&
+    chapters.find(entry => entry.id === progress.chapter && entry.frames[progress.frame]);
+  const chapter = savedChapter || chapters.find(entry => entry.id === id) || chapters[0];
+  const requested = savedChapter ? progress.frame : chapter.id === id ? parseStoryIndex(position.frame) : null;
+  const resume = Boolean(chapter.frames[requested]);
+  const first = resume ? requested : 0;
+  const offset = chapter.frames.findIndex((frame, index) => index >= first && frame.kind !== 'battle');
+  const page = resume && offset === first ? parseStoryIndex((savedChapter ? progress : position).page) ?? 0 : 0;
   const frame = chapter.frames[offset];
   const [last, steps] = frame.stage;
   const images = new Map();
   await Promise.all([...storyFrameImages(frame, resume ? [] : steps, last, stage, scenes)].map(path => loadStoryImage(images, path)));
-  return { images, chapter: chapter.id, offset, resume };
+  return { images, chapter: chapter.id, offset, page, resume };
 };
+
+function parseStoryIndex(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const index = Number(value);
+  return Number.isSafeInteger(index) && index >= 0 ? index : null;
+}
 
 window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepared }) {
   const chapters = window.SCHOOL_STORY;
@@ -81,10 +91,13 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
     chapterStarts.set(chapter.id, playlist.length);
     if (!days.has(chapter.day)) days.set(chapter.day, []);
     days.get(chapter.day).push(chapter);
-    playlist.push(...chapter.frames.map(frame => ({ frame, chapter: chapter.id })));
+    chapter.frames.forEach((frame, offset) => {
+      if (frame.kind !== 'battle') playlist.push({ frame, chapter: chapter.id, offset });
+    });
   }
-  const { images, chapter, offset, resume } = prepared;
-  const first = chapterStarts.get(chapter) + offset;
+  const { images, chapter, offset, page, resume } = prepared;
+  const first = playlist.findIndex(entry => entry.chapter === chapter && entry.offset === offset);
+  const address = location.href;
 
   main.innerHTML = `<section class="story-player" aria-label="主線劇情">
     <header class="story-toolbar">
@@ -288,7 +301,15 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
     }
   }
 
-  async function seek(target, replay = true, backwards = false) {
+  function savePosition() {
+    if (address !== location.href) return;
+    const { chapter, offset: frame } = playlist[index];
+    const position = { chapter, frame, page: talk.page };
+    saveStoryPreference('position', JSON.stringify(position));
+    try { history.replaceState({ ...history.state, storyPosition: position }, ''); } catch {}
+  }
+
+  async function seek(target, replay = true, backwards = false, startPage = 0) {
     const request = ++revision;
     cancelAnimationFrame(animation);
     index = Math.max(0, Math.min(playlist.length - 1, target));
@@ -327,8 +348,8 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
       } else {
         if (!shown) {
           ending.hidden = frame.kind !== 'end';
-          if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards);
-          saveStoryPreference('position', JSON.stringify({ chapter, frame: index - chapterStarts.get(chapter) }));
+          if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards, startPage);
+          savePosition();
           shown = true;
         }
         if (frame.kind === 'end') {
@@ -358,7 +379,10 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
       seek(index, false);
       return;
     }
-    if (shown && talk.turn(direction, speed.value === 'instant')) return;
+    if (shown && talk.turn(direction, speed.value === 'instant')) {
+      savePosition();
+      return;
+    }
     if (index + direction < 0 || index + direction >= playlist.length) return;
     seek(index + direction, direction > 0, direction < 0);
   }
@@ -417,5 +441,5 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
     resize.disconnect();
     abort.abort();
   }, { once: true });
-  seek(first, !resume);
+  seek(first, !resume, false, page);
 };
