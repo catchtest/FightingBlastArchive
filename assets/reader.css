@@ -933,14 +933,60 @@ body:has(.record-shell) { background: #ece8dc; }
 .walkthrough a:hover { color: var(--rust); }
 .walkthrough ul { margin-block: 7px 0; padding-inline-start: 1.4em; }
 .walkthrough li + li { margin-top: 5px; }
-.walkthrough li > strong { color: var(--deep); }
-.walkthrough-jumps { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; }
-.walkthrough-jumps a { font-weight: 700; }
-.walkthrough > section, .walkthrough-sources { margin-top: 30px; }
+.walkthrough-marker, .walkthrough-jumps a {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  color: var(--deep);
+  white-space: nowrap;
+}
+.walkthrough-marker::before, .walkthrough-jumps a::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: -.22em;
+  bottom: var(--stroke-bottom, .12em);
+  height: var(--stroke-height, .66em);
+  background: var(--stroke-color, #dadcc0);
+  clip-path: polygon(1% 7%, 99% 0, 98% 87%, 0 100%);
+  transform: rotate(var(--stroke-angle, -1.4deg));
+}
+.route-marker { --stroke-color: #d3e6ca; --stroke-height: .57em; --stroke-bottom: .24em; }
+.gear-marker { --stroke-color: #cde5e9; --stroke-angle: 1.2deg; --stroke-bottom: .32em; }
+.side-marker { --stroke-color: #e9d9ee; --stroke-height: .73em; --stroke-bottom: .18em; }
+.secret-marker { --stroke-color: #f9e7a7; --stroke-angle: .9deg; --stroke-bottom: .26em; }
+.boss-marker { --stroke-color: #f4cfbc; --stroke-angle: 1.6deg; }
+#day-2 { --stroke-color: #f6dfad; --stroke-bottom: .02em; --stroke-angle: 1.2deg; }
+#day-3 { --stroke-color: #dfd4ed; --stroke-height: .56em; --stroke-bottom: .18em; }
+.walkthrough-jumps { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; }
+.walkthrough-jumps a { font-weight: 700; padding-inline: .15em; }
+.walkthrough-jumps a:nth-child(2) { --stroke-color: #f6dfad; --stroke-bottom: .24em; --stroke-angle: 1.3deg; }
+.walkthrough-jumps a:nth-child(3) { --stroke-color: #dfd4ed; --stroke-bottom: .30em; --stroke-height: .54em; }
+.walkthrough > section { margin-top: 30px; }
 .walkthrough-step { padding-block: 14px; border-bottom: 1px solid #e6dfd0; }
-.walkthrough-checklist { margin-top: 14px; padding: 12px 16px; background: #f2f0e5; border-left: 3px solid var(--line); }
+.walkthrough-boss {
+  margin-top: 12px;
+  padding: 8px 12px 9px;
+  border-left: 3px solid #deae98;
+  background: #fbf1e8;
+}
+.walkthrough-boss h4 { margin: 0; color: var(--deep); }
+.walkthrough-boss h4 .boss-marker { font-size: .86rem; margin-right: .4em; }
+.walkthrough-boss a { color: #784c37; }
+.walkthrough-boss-body { display: flex; align-items: center; gap: 8px 12px; }
+.walkthrough-boss-sprite {
+  --sprite-scale: 1;
+  flex: none;
+}
+.walkthrough-boss-details { min-width: 0; font-size: .94rem; overflow-wrap: anywhere; }
+.walkthrough-boss-details strong { color: #684c3a; margin-right: .3em; }
+.walkthrough-boss-stats { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }
+.walkthrough-checklist { margin-top: 14px; padding: 12px 16px; background: #f4f0e2; border-left: 3px solid #dfc681; }
 .walkthrough-checklist h4 { color: var(--deep); margin: 0 0 5px; }
-.walkthrough-checklist p:last-child, .walkthrough-sources p { margin-top: 8px; }
+.walkthrough-checklist p:last-child { margin-top: 8px; }
+.walkthrough-weapons { background: #edf4f2; border-color: #aacbc6; }
+.walkthrough-weapons h2 { margin-bottom: 8px; }
+.walkthrough-weapons h3 { margin-top: 14px; }
 .roster.binder-paper .roster-grid { --sprite-scale: 1; row-gap: 34px; }
 .roster.binder-paper .roster-grid > li { min-width: 0; }
 .roster.binder-paper .roster-entry { min-width: 0; width: min(100%, calc(var(--roster-photo-width) + 34px)); margin-inline: auto; padding-bottom: 0; gap: 0; }
