@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>404 · 找不到頁面｜疾風少年隊・校園圖鑑</title>
+  <style>
+    body {
+      display: grid;
+      min-height: 100dvh;
+      box-sizing: border-box;
+      place-items: center;
+      margin: 0;
+      padding: 24px;
+      background: #171e1c;
+      color: #fff8e3;
+      font: 1rem/1.6 "Microsoft JhengHei", sans-serif;
+      text-align: center;
+    }
+    h1 { margin: 0 0 .5rem; font-size: 2rem; }
+    a { color: #ffda86; text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>404 · 找不到頁面</h1>
+    <a id="home" href="/FightingBlastArchive/">返回首頁</a>
+  </main>
+  <script>
+    const home = document.getElementById('home');
+    if (location.protocol === 'file:') home.href = 'index.html';
+    else if (!location.pathname.startsWith(home.getAttribute('href'))) home.href = '/';
+  </script>
+</body>
+</html>
