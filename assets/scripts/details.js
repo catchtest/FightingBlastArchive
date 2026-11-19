@@ -135,7 +135,7 @@ window.renderArchiveDetails = function ({
   ];
   const itemBonuses = [
     ['攻擊力', '攻擊'], ['防禦力', '防禦'], ['精神力', '精神'],
-    ['速度', '速度'], ['運氣', '運氣'], ['必殺率', '必殺率']
+    ['速度', '速度'], ['運氣', '運氣'], ['必殺率', '普攻暴擊']
   ];
   const skillFields = [
     ['必殺技屬性', '屬性'], ['威力', '威力'], ['消耗TP', '消耗 TP'], ['命中率', '命中率']
@@ -158,8 +158,8 @@ window.renderArchiveDetails = function ({
     return content ? `<section class="record-section ${className}"><h2>${h(title)}</h2>${content}</section>` : '';
   }
 
-  function recordLine(title, content) {
-    return content ? `<div class="record-line"><dt><span class="record-label">${h(title)}</span></dt><dd>${content}</dd></div>` : '';
+  function recordLine(title, content, className = '') {
+    return content ? `<div class="record-line${className ? ` ${className}` : ''}"><dt><span class="record-label">${h(title)}</span></dt><dd>${content}</dd></div>` : '';
   }
 
   function recordProfile(visual, summary) {
@@ -178,11 +178,17 @@ window.renderArchiveDetails = function ({
         `<div class="stat-chip${columns === 2 ? ' stat-chip-double' : label === '特效' || String(value).length > 24 ? ' stat-chip-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${h(value)}</dd></div>`).join('')}</dl></section>` : '';
   }
 
+  function percentage(value) {
+    if (value === '無') return '—';
+    if (!defined(value) || value === '—' || String(value).endsWith('%')) return value;
+    return `${value}%`;
+  }
+
   function valuesFor(record, keys) {
     return keys.map(([key, label]) => {
       const value = record.fields?.[key];
       if (key === '買值') return [label, Number(value) > 0 ? `${number(value)} 元` : ''];
-      if (key === '命中率') return [label, defined(value) ? `${value}%` : ''];
+      if (key === '命中率') return [label, percentage(value)];
       return [label, value];
     });
   }
@@ -190,7 +196,10 @@ window.renderArchiveDetails = function ({
   function itemStats(record) {
     const fields = record.fields || {};
     const bonuses = valuesFor(record, itemBonuses).filter(([, value]) => Number(value))
-      .map(([label, value]) => [label, Number(value) > 0 ? `+${value}` : value]);
+      .map(([label, value]) => {
+        const signed = Number(value) > 0 ? `+${value}` : value;
+        return [label, label === '普攻暴擊' ? percentage(signed) : signed];
+      });
     const values = valuesFor(record, itemFields)
       .map(([label, value]) => [label, label === '屬性' && (defined(value) || fields['裝備種類'] === '無') ? itemUseLabel(value) : value])
       .filter(([label, value]) => label !== '威力' || Number(value));
@@ -200,10 +209,10 @@ window.renderArchiveDetails = function ({
     return statStrip('能力與用途', [...bonuses, ...values, ['目標', record.targetLabel], ...effects]);
   }
 
-  function restFields(record, omitted = []) {
+  function restFields(record, omitted = [], renderField) {
     const values = { ...record.fields };
     if (!defined(values['性別']) && defined(values['姓別'])) values['性別'] = values['姓別'];
-    return fields(values, [...technical, ...omitted]);
+    return fields(values, [...technical, ...omitted], renderField);
   }
 
   function affinitySection(record, hideDefault = false) {
@@ -247,30 +256,42 @@ window.renderArchiveDetails = function ({
     return recordLinks('maps', [...new Set([...list(record.scenes), ...list(record.battles)])], sceneIndex);
   }
 
-  function actorSummary(actor) {
+  function actorSkills(actor) {
+    const rate = percentage(actor?.fields?.['使用機率']);
+    const links = recordLinks('skills', actor?.skills, skillIndex);
+    const label = defined(rate) ? '特技使用率' : '特技';
+    const content = defined(rate)
+      ? `${h(rate)}${links ? ` <span class="record-label">特技</span> ${links}` : ''}`
+      : links;
+    return { label, rate, links, row: recordLine(label, content, links ? 'record-line--skill-rate' : '') };
+  }
+
+  function actorSummary(actor, includeSkills = true) {
     if (!actor) return '';
     const { 性別, 必殺率, 打擊屬性, 打擊特效, 出現率, ...otherFields } = actor.fields || {};
+    const skills = includeSkills ? actorSkills(actor) : null;
     const summaryFields = {
       性別,
-      必殺率,
+      ...(skills?.row ? { [skills.label]: skills.rate || skills.links } : {}),
       普攻屬性: 打擊屬性,
+      普攻暴擊: percentage(必殺率),
       普攻特效: defined(打擊特效) && 打擊特效 !== '無' && defined(出現率) ? `${打擊特效} (${出現率}%)` : 打擊特效,
       ...otherFields
     };
-    return statStrip('戰鬥能力', valuesFor(actor, combatFields)) +
-      restFields({ ...actor, fields: summaryFields }, [...combatFields.map(([key]) => key), '特攻數量', '使用機率', '得到物品', '得到率']);
+    const fields = Object.fromEntries(Object.entries(summaryFields).map(([key, value]) => [key, value === '無' ? '—' : value]));
+    const summary = { fields };
+    return statStrip('戰鬥能力', valuesFor(summary, combatFields)) +
+      restFields(summary, [...combatFields.map(([key]) => key), '特攻數量', '使用機率', '得到物品', '得到率'],
+        label => label === skills?.label && skills.links ? skills.row : '');
   }
 
-  function actorRecords(actor, locations = true, related = '', includeSkills = true) {
+  function actorRecords(actor, locations = true, related = '', skillRow = '') {
     if (!actor) return '';
     const drop = itemIndex.get(String(actor.drop));
     const rate = actor.fields?.['得到率'];
-    const rateValue = actor.fields?.['使用機率'];
-    const skillRate = includeSkills && defined(rateValue) ? `${h(rateValue)}%` : '';
     const rows = recordLine('掉落物', drop && Number(rate) > 0 ? `${itemLink(drop.id)} · ${h(rate)}%` : '') +
-      recordLine('特技使用率', skillRate) +
-      (locations ? recordLine('出現地點', locationLinks(actor)) : '') +
-      (includeSkills ? recordLine('特技', recordLinks('skills', actor.skills, skillIndex)) : '') + related;
+      skillRow +
+      (locations ? recordLine('出現地點', locationLinks(actor)) : '') + related;
     return rows ? `<dl class="record-lines">${rows}</dl>` : '';
   }
 
@@ -311,9 +332,9 @@ window.renderArchiveDetails = function ({
       ${equipment(person)}
       ${!recruitable ? recordSection('出現地點', locationLinks(person)) + recordSection('作品記錄', evidence) : ''}
       ${hasEnemy ? recordSection('戰鬥資料', link('enemies', person.enemy, '查看敵人資料')) : `
-        ${!recruitable ? actorSummary(battle) : ''}
+        ${!recruitable ? actorSummary(battle, !training.length) : ''}
         ${affinitySection(battle || person, recruitable)}
-        ${actorRecords(battle, false, '', !training.length)}`}
+        ${actorRecords(battle, false, '', recruitable && !training.length ? actorSkills(battle).row : '')}`}
       ${portraitSection(person, portrait, person.name)}
       ${animations('戰鬥動作', entries)}
     </article>`;

@@ -175,10 +175,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     }).join(' ');
   }
 
-  function fields(data, omit = []) {
+  function fields(data, omit = [], renderField) {
     const entries = Object.entries(data || {}).filter(([label, value]) => !omit.includes(label) && defined(value));
     if (!entries.length) return '';
     return `<dl class="attributes">${entries.map(([label, value]) => {
+      const rendered = renderField?.(label);
+      if (rendered) return rendered;
       const text = Array.isArray(value) ? value.join('、') : String(value);
       const wide = text.includes('\n') || text.length > 50;
       return `<div class="attribute${wide ? ' attribute-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${label === '性別' ? genderLabel(text) : h(text)}</dd></div>`;
@@ -520,7 +522,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       view: topic.key === 'gallery' ? 'gallery' : topic.key === 'maps' ? 'maps' : topic.key === 'characters' ? 'roster' : collectionView(topic.key),
       records: terms.length ? searchIndex(topic.key).filter(([, text]) => terms.every(term => text.includes(term))).map(([record]) => record) : []
     })).filter(({ records }) => records.length);
-    main.innerHTML = `${heading('全館搜尋', h(query))}
+    main.innerHTML = `${heading(main.dataset.searchTitle, h(query))}
       ${matches.length ? matches.map(({ topic, view, records }) => {
         const markup = view === 'gallery' ? photoGroups(records) : view === 'roster' ? rosterCards(records) : view === 'list' ? recordTable(topic.key, records) : view === 'maps' ?
           `<div class="atlas-links">${records.map(record => sceneLink(record.id, 'chip')).join('')}</div>` :
@@ -1066,7 +1068,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     let page = '';
     if (category === 'search') {
       renderSearch(id);
-      page = '全館搜尋';
+      page = main.dataset.searchTitle;
     } else if (category === 'story') {
       page = '劇情';
       window.renderSchoolStory({
@@ -1099,7 +1101,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
         render[category](record);
         page = titleOf(record);
       } else {
-        main.innerHTML = `${heading('找不到這筆資料')}${notice('可從地圖或上方分類重新查找。')}
+        main.innerHTML = `${heading(main.dataset.missingTitle)}${notice('可從地圖或上方分類重新查找。')}
           <div class="actions"><a class="button" href="${href('home')}">返回校園</a></div>`;
         page = '找不到資料';
       }

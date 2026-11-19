@@ -24,7 +24,7 @@
 html { font-size: 16px; overflow-y: scroll; scrollbar-gutter: stable; }
 h1, h2, h3, p, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.22; }
-h1:not(.home-title, .map-scene-title, .record-heading h1, .utility-title), #navigation .nav-link {
+h1, [data-heading-font], #navigation .nav-link {
   font-family: "LXGW WenKai Mono TC", var(--sans);
 }
 a { color: inherit; text-underline-offset: .18em; }
@@ -640,7 +640,10 @@ body:has(.record-shell) { background: #ece8dc; }
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.record-shell :is(.stat-chip, .affinity-cell) dd { color: #292b28; font-weight: 650; font-variant-numeric: tabular-nums; }
+.record-shell .stat-chip dd { color: #292b28; font-weight: 400; font-variant-numeric: tabular-nums; }
+.record-shell .attributes:has(> .record-line--skill-rate) { container-type: inline-size; }
+.record-shell .attributes > .record-line--skill-rate { grid-column: 1 / -1; }
+@container (min-width: 588px) { .record-shell .attributes > .record-line--skill-rate { grid-column: span 2; } }
 .record-shell .record-lines { display: grid; gap: 0; }
 .record-shell .record-line { grid-template-columns: 8.5em minmax(0, 1fr); }
 .record-shell--enemy .record-summary > .record-lines { margin-top: 0; border-block-start: 0; }
@@ -725,15 +728,15 @@ body:has(.record-shell) { background: #ece8dc; }
   padding: 6px 7px 6px 0;
   border-bottom: 1px solid var(--leaf-rule);
 }
-.record-shell .affinity-cell[data-level="neutral"] :is(dt, dd) { color: #92968f; }
+.record-shell .affinity-cell[data-level="neutral"] dt { color: #92968f; }
 .record-shell .affinity-cell[data-level="neutral"] .record-label { color: #696b68; --record-highlight: #f0efeb; }
-.record-shell .affinity-cell[data-level="neutral"] dd { font-weight: 600; }
+.record-shell .affinity-cell[data-level="neutral"] dd { color: #abaea6; }
 .record-shell .affinity-cell[data-level="high"] :is(dt, dd) { color: #bd3232; }
 .record-shell .affinity-cell[data-level="low"] :is(dt, dd) { color: #2468ad; }
 .record-shell .affinity-cell[data-level="high"] .record-label { color: #9d2628; }
 .record-shell .affinity-cell[data-level="low"] .record-label { color: #17588f; }
 .record-shell .affinity-cell dt { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.record-shell .affinity-cell dd { text-align: left; }
+.record-shell .affinity-cell dd { font-weight: 400; font-variant-numeric: tabular-nums; text-align: left; }
 .record-shell .affinity-group--gender { width: 50%; }
 .record-shell .affinity-group--gender .affinity-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1124,6 +1127,8 @@ a.album-link:is(:hover, :focus-visible) .album-photo { border-color: #91a89c; bo
   .record-shell .paper-return { position: static; flex-direction: row; width: fit-content; margin-bottom: 10px; padding: 4px 8px; border: 1px solid #d5b7a7; border-radius: 4px; box-shadow: none; }
   .paper-return-label { writing-mode: horizontal-tb; letter-spacing: normal; }
   .record-heading { margin-bottom: 13px; }
+  .record-shell .record-line--skill-rate { grid-template-columns: max-content minmax(0, 1fr); }
+  .record-shell .record-line--skill-rate dd { column-gap: 6px; }
   .record-profile, .person-overview { grid-template-columns: minmax(0, 1fr); }
   .person-photo { grid-row: 1; justify-self: center; max-width: 100%; margin-bottom: 4px; }
   .person-photo-image { max-width: 100%; overflow: auto; }
