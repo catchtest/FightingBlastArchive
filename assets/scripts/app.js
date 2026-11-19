@@ -29,6 +29,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   const list = value => Array.isArray(value) ? value : [];
   const defined = value => value !== null && value !== undefined && value !== '';
   const skillPower = value => !defined(value) || Number(value) === 0 ? '—' : value;
+  const skillSideLabel = value => value?.replace('技能', '特技');
   const local = value => typeof value === 'string' && value && !/^(?:[A-Za-z][\w+.-]*:|[/\\])|(?:^|[/\\])\.\.(?:[/\\]|$)/.test(value) ? value : '';
   const ic = (key, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[key] || iconPaths.maps}</svg>`;
   const link = (section, id, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${href(section, id)}">${h(label)}</a>`;
@@ -249,7 +250,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       ['速度', 'number', (_, values) => values['速度']],
       ['經驗', 'number', (_, values) => values['得到經驗']],
       ['掉落物', 'drop', dropCell],
-      ['技能', 'skills', enemySkills]
+      ['特技', 'skills', enemySkills]
     ],
     items: [
       ['類別', 'text', itemCategory],
@@ -263,7 +264,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       ['特效', 'text', record => list(record.effects).map(effect => effect.kind === '裝備效果' ? effect.name : `${effect.kind === '裝備' ? '攻擊附帶' : effect.kind}：${effect.name}`).join('、')]
     ],
     skills: [
-      ['使用方', 'side', record => record.userSide],
+      ['使用方', 'side', record => skillSideLabel(record.userSide)],
       ['屬性', 'attribute', (_, values) => visibleValue(values['必殺技屬性'])],
       ['威力', 'number', (_, values) => skillPower(values['威力'])],
       ['消耗 TP', 'number', (_, values) => values['消耗TP']],
@@ -366,14 +367,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   const facets = {
     items: [{ key: 'fields.裝備種類', title: '裝備種類' }, { key: 'fields.使用時機', title: '使用時機' }],
     skills: [{ key: 'userSide', title: '使用方', options: ['我方技能', '敵人技能', '雙方共用', '未記載使用者'] },
-      { key: 'fields.必殺技屬性', title: '招式屬性' }, { key: 'targetLabel', title: '目標' }]
+      { key: 'fields.必殺技屬性', title: '特技屬性' }, { key: 'targetLabel', title: '目標' }]
   };
   const valueAt = (record, key) => key.split('.').reduce((value, part) => value?.[part], record);
   const searchable = new Map();
 
   function searchIndex(section) {
     if (!searchable.has(section)) searchable.set(section, catalogs[section].map(record => {
-      const values = [record.name, titleOf(record), record.fullName, ...list(record.aliases), record.kind, record.category, record.description, record.targetLabel, record.userSide,
+      const values = [record.name, titleOf(record), record.fullName, ...list(record.aliases), record.kind, record.category, record.description, record.targetLabel, record.userSide, skillSideLabel(record.userSide),
         ...(section === 'items' ? [itemCategory(record), defined(record.fields?.['使用屬性']) ? itemUseLabel(record.fields['使用屬性']) : ''] : []),
         ...Object.entries(record.fields || {}).map(([label, value]) =>
           label === '性別' && value === '無' ? '無性別' : value),
@@ -458,7 +459,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     const facetFields = list(facets[section]).map(({ key, title, options: choices }) => {
       const options = choices || [...new Set(data.map(record => valueAt(record, key)).filter(defined))];
       return options.length > 1 ? `<label>${h(title)}<select data-facet="${h(key)}"><option value="">全部</option>${options.map(value =>
-        `<option value="${h(value)}">${h(value)}</option>`).join('')}</select></label>` : '';
+        `<option value="${h(value)}">${h(key === 'userSide' ? skillSideLabel(value) : value)}</option>`).join('')}</select></label>` : '';
     }).join('');
     main.innerHTML = `<article class="collection-paper binder-paper"><div class="collection-toolbar">
         <h1 class="collection-title">${h(topic.name)}</h1>

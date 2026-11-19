@@ -847,6 +847,7 @@ body:has(.record-shell) { background: #ece8dc; }
 /* Navigation notes and punched loose-leaf paper. */
 .masthead { color: var(--deep); background: transparent; border: 0; overflow: clip; }
 .nav-notes {
+  --note-overlap: 12px;
   display: flex;
   justify-content: center;
   align-items: start;
@@ -880,7 +881,7 @@ body:has(.record-shell) { background: #ece8dc; }
   white-space: nowrap;
   transition: transform .18s ease, box-shadow .18s ease;
 }
-.nav-link + .nav-link { margin-left: -12px; }
+.nav-link + .nav-link { margin-left: calc(-1 * var(--note-overlap)); }
 .nav-link::before {
   content: "";
   position: absolute;
@@ -1084,26 +1085,29 @@ a.album-link:is(:hover, :focus-visible) .album-photo { border-color: #91a89c; bo
 .album-photo figcaption { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding-top: 10px; font-size: 1.05rem; font-weight: 700; }
 .album-photo figcaption small { color: #8b8b7d; font-size: .75rem; font-weight: 400; }
 @media (760px < width <= 1060px) {
-  .nav-notes { gap: clamp(4px, .65vw, 8px); }
+  .nav-notes { --note-overlap: 6px; }
   .nav-link {
     flex: 1 1 0;
-    max-width: 92px;
+    max-width: 96px;
     gap: 5px;
     padding-inline: 4px;
     font-size: .9375rem;
-    transform: translateY(var(--lift));
   }
-  .nav-link + .nav-link { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) { .nav-link { transition: none; } }
 
 @media (max-width: 760px) {
-  .nav-notes { flex-wrap: wrap; gap: 4px; }
-  .nav-link { flex-basis: calc((100% - 16px) / 5); min-height: 40px; padding: 5px 2px; font-size: .875rem; transform: none; }
-  .nav-link + .nav-link { margin-left: 0; }
-  .nav-link::before, .nav-link svg { display: none; }
-  .nav-link:is(:hover, :focus-visible) { transform: none; }
+  .nav-notes { --note-overlap: 6px; flex-wrap: wrap; row-gap: 12px; }
+  .nav-link {
+    flex-basis: calc((100% + 4 * var(--note-overlap)) / 5);
+    min-height: 40px;
+    padding: 5px 2px;
+    font-size: .875rem;
+  }
+  .nav-link:nth-child(5n + 1) { margin-left: 0; }
+  .nav-link::before { inset-block-start: -4px; }
+  .nav-link svg { display: none; }
 }
 
 @media (max-width: 680px) {

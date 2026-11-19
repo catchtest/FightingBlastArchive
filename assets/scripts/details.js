@@ -26,7 +26,8 @@ window.renderArchiveDetails = function ({
     for (const clip of clips) labels.set(clip.label, (labels.get(clip.label) || 0) + 1);
     const picker = clips.length > 1 ? `<nav class="motion-links" aria-label="選擇${h(title)}">${clips.map((entry, index) => {
       const shared = labels.get(entry.label) > 1;
-      const label = shared ? `${entry.label}（${entry.group.split('・').at(-1)}）` : entry.label;
+      const group = shared && entry.group.split('・').at(-1);
+      const label = shared ? `${entry.label}（${group === '招式' ? '特技' : group}）` : entry.label;
       return `<a href="${h(entry.image)}" data-action="${index}"${index === 0 ? ' aria-current="true"' : ''}>${h(label)}</a>`;
     }).join('')}</nav>` : '';
     const zoomOptions = [['1', '1×'], ['2', '2×'], ['3', '3×'], ['fit', '適合寬度'], ['window', '適合視窗']];
@@ -267,9 +268,9 @@ window.renderArchiveDetails = function ({
     const rateValue = actor.fields?.['使用機率'];
     const skillRate = includeSkills && defined(rateValue) ? `${h(rateValue)}%` : '';
     const rows = recordLine('掉落物', drop && Number(rate) > 0 ? `${itemLink(drop.id)} · ${h(rate)}%` : '') +
-      recordLine('必殺技使用率', skillRate) +
+      recordLine('特技使用率', skillRate) +
       (locations ? recordLine('出現地點', locationLinks(actor)) : '') +
-      (includeSkills ? recordLine('必殺技', recordLinks('skills', actor.skills, skillIndex)) : '') + related;
+      (includeSkills ? recordLine('特技', recordLinks('skills', actor.skills, skillIndex)) : '') + related;
     return rows ? `<dl class="record-lines">${rows}</dl>` : '';
   }
 
@@ -306,7 +307,7 @@ window.renderArchiveDetails = function ({
         <figure class="person-photo"><div class="person-photo-image">${img(portrait, `${person.name}正常頭像`)}</div>
           <figcaption>${h(person.name)}</figcaption></figure>
       </div>
-      ${recordSection('招式習得', `<div class="learning-scroll">${table(['招式', '屬性', '威力', '目標', '習得方式'], training)}</div>`, 'learning-table')}
+      ${recordSection('特技習得', `<div class="learning-scroll">${table(['特技', '屬性', '威力', '目標', '習得方式'], training)}</div>`, 'learning-table')}
       ${equipment(person)}
       ${!recruitable ? recordSection('出現地點', locationLinks(person)) + recordSection('作品記錄', evidence) : ''}
       ${hasEnemy ? recordSection('戰鬥資料', link('enemies', person.enemy, '查看敵人資料')) : `
@@ -365,13 +366,13 @@ window.renderArchiveDetails = function ({
     const note = rawNote.replace(/^屬性\s*[:：][^\n]*(?:\n|$)/, '');
     const learning = recordSection('習得方式', table(['人物', '習得方式'], learners.map(({ person, sources }) =>
       [link('characters', person.id, person.name), sourceList(sources)]), false), 'skill-learning');
-    const related = recordSection('使用此招的敵人', enemies.length ? `<div class="skill-enemies">${enemies.map(enemy => link('enemies', enemy.id, enemy.name)).join(' ')}</div>` : '', 'skill-enemy-users');
-    const summary = statStrip('招式效果', [...valuesFor(record, skillFields).map(([label, value]) =>
+    const related = recordSection('使用此特技的敵人', enemies.length ? `<div class="skill-enemies">${enemies.map(enemy => link('enemies', enemy.id, enemy.name)).join(' ')}</div>` : '', 'skill-enemy-users');
+    const summary = statStrip('特技效果', [...valuesFor(record, skillFields).map(([label, value]) =>
       [label, label === '威力' ? skillPower(value) : value]), ['目標', record.targetLabel]]) +
       restFields(record, [...skillFields.map(([key]) => key), '敵我', '範圍']) + affinitySection(record) + learning + related;
-    const motion = animations('招式動畫', record.actions);
+    const motion = animations('特技動畫', record.actions);
     main.innerHTML = `<article class="record-shell record-shell--skill binder-paper">
-      ${recordReturn('skills', '招式')}
+      ${recordReturn('skills', '特技')}
       ${recordHeading(record.name)}
       ${recordNote(note)}
       ${recordProfile('', summary)}
