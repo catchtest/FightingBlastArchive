@@ -161,6 +161,7 @@ img { display: block; image-rendering: pixelated; }
 .record-cell-name { min-width: 8em; }
 .record-cell-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .record-cell-text { min-width: 4em; }
+.record-cell-effect { min-width: 9em; }
 .record-cell-side { white-space: nowrap; font-weight: 700; }
 .record-table--skills [data-side="我方技能"] .record-cell-side { color: #215b4e; }
 .record-table--skills [data-side="敵人技能"] .record-cell-side { color: #903e32; }
@@ -615,6 +616,9 @@ body:has(.record-shell) { background: #ece8dc; }
   padding: 8px 10px 8px 0;
   border-bottom: 1px solid var(--leaf-rule);
 }
+.record-shell :is(.stat-chip, .attribute) {
+  grid-template-columns: minmax(max-content, min(38%, var(--leaf-label))) minmax(0, 1fr);
+}
 .record-shell :is(.attribute-wide, .stat-chip-wide) { grid-column: 1 / -1; }
 .record-shell :is(.stat-chip, .attribute, .record-line, .affinity-cell) :is(dt, dd) {
   min-width: 0;
@@ -704,6 +708,7 @@ body:has(.record-shell) { background: #ece8dc; }
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
+.record-affinities { container: record-affinities / inline-size; }
 .record-shell .affinity-group { min-width: 0; }
 .record-shell .affinity-grid {
   display: grid;
@@ -714,7 +719,7 @@ body:has(.record-shell) { background: #ece8dc; }
 .record-shell .affinity-group + .affinity-group .affinity-grid { border-block-start: 0; }
 .record-shell .affinity-cell {
   display: grid;
-  grid-template-columns: minmax(4em, 1fr) minmax(0, 4em);
+  grid-template-columns: minmax(4em, 1fr) max-content;
   align-items: center;
   column-gap: 6px;
   padding: 6px 7px 6px 0;
@@ -733,7 +738,7 @@ body:has(.record-shell) { background: #ece8dc; }
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .inline-symbol { display: block; flex: none; width: 18px; height: 18px; }
-@media (max-width: 900px) {
+@container record-affinities (width < 48rem) {
   .record-shell .affinity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .record-shell .affinity-group--gender { width: 100%; }
 }
@@ -1022,7 +1027,7 @@ body:has(.record-shell) { background: #ece8dc; }
 }
 .walkthrough-boss h4 { margin: 0 0 6px; color: var(--deep); }
 .walkthrough-battle-outcome { margin-inline-start: .6em; }
-.walkthrough-boss-body { display: flex; align-items: center; gap: 8px 12px; }
+.walkthrough-boss-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .walkthrough-boss-sprite {
   --sprite-scale: 1;
   align-self: flex-start;
@@ -1030,7 +1035,7 @@ body:has(.record-shell) { background: #ece8dc; }
 }
 .walkthrough-boss-sprite > :is(.pixel-sprite, img) { image-rendering: pixelated; }
 .walkthrough-boss-sprite > img { width: auto; height: auto; max-width: none; }
-.walkthrough-boss-details { min-width: 0; font-size: .94rem; overflow-wrap: anywhere; }
+.walkthrough-boss-details { flex: 1 1 8rem; min-width: 0; font-size: .94rem; overflow-wrap: anywhere; }
 .walkthrough-boss-details strong { color: #684c3a; margin-right: .3em; }
 .walkthrough-boss-stats { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }
 .walkthrough-checklist { margin-top: 14px; padding: 12px 16px; background: #f4f0e2; border-left: 3px solid #dfc681; }
@@ -1134,6 +1139,13 @@ a.album-link:is(:hover, :focus-visible) .album-photo { border-color: #91a89c; bo
   .school-shop { gap: 12px; margin-block: 16px; }
   .game-shop-detail { max-width: none; flex-basis: 100%; }
   .game-shop-panel { padding: 12px; }
+}
+
+@media (max-width: 400px) {
+  .record-shell :is(.attribute-wide, .stat-chip-wide, .stat-chip-double) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
 }
 
 html:has(.story-player) { overflow: hidden; scrollbar-gutter: auto; }

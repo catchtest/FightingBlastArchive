@@ -261,7 +261,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       ['威力', 'number', (_, values) => values['威力']],
       ['使用時機', 'text', (_, values) => visibleValue(values['使用時機'])],
       ['目標', 'text', record => record.targetLabel],
-      ['特效', 'text', record => list(record.effects).map(effect => effect.kind === '裝備效果' ? effect.name : `${effect.kind === '裝備' ? '攻擊附帶' : effect.kind}：${effect.name}`).join('、')]
+      ['特效', 'effect', record => list(record.effects).map(effect => effect.kind === '裝備效果' ? effect.name : `${effect.kind === '裝備' ? '攻擊附帶' : effect.kind}：${effect.name}`).join('、')]
     ],
     skills: [
       ['使用方', 'side', record => skillSideLabel(record.userSide)],
@@ -269,7 +269,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       ['威力', 'number', (_, values) => skillPower(values['威力'])],
       ['消耗 TP', 'number', (_, values) => values['消耗TP']],
       ['目標', 'text', record => record.targetLabel],
-      ['特效', 'text', (_, values) => visibleValue(values['附加特效'])]
+      ['特效', 'effect', (_, values) => visibleValue(values['附加特效'])]
     ]
   };
   const imageHeaders = { enemies: '造型', items: '圖示' };
