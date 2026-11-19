@@ -3,7 +3,7 @@
 window.renderArchiveDetails = function ({
   archive, main, h, list, defined, local, href, link, notice, number, img, sceneLink, isRecruitable,
   actorLink, recordLinks, fields, table, media, itemIndex, skillIndex, personIndex, sceneIndex,
-  enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel
+  enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel, itemCategory
 }) {
   const battleWidth = 320;
   const battleHeight = 200;
@@ -338,12 +338,16 @@ window.renderArchiveDetails = function ({
   }
 
   function itemDetail(record) {
-    const compatible = people.filter(person => isRecruitable(person) && Object.values(person.equipment || {}).some(items =>
+    const category = itemCategory(record);
+    const storyItem = category === '劇情';
+    const compatible = storyItem ? [] : people.filter(person => isRecruitable(person) && Object.values(person.equipment || {}).some(items =>
       list(items).some(option => String(option?.id ?? option?.item ?? option) === String(record.id))));
     const icon = record.image ? `<div class="item-icon">${media(record.image, record.name)}</div>` : '';
     const kind = record.fields?.['裝備種類'];
     const note = String(record.fields?.['說明'] || '').replace(/(\p{Script=Han})\n(?=\p{Script=Han})/gu, '$1');
-    const summary = itemStats(record) + `<div class="record-columns item-access">
+    const stats = storyItem ? statStrip('能力與用途', [['類別', category]]) : itemStats(record);
+    const actions = storyItem ? [] : record.actions;
+    const summary = stats + `<div class="record-columns item-access">
       ${recordSection('取得方式', sourceList(record.sources) || '<p>未記載取得來源。</p>')}
       ${recordSection('可裝備者', compatible.map(person => link('characters', person.id, person.name, 'chip')).join(' '))}
     </div>`;
@@ -352,10 +356,10 @@ window.renderArchiveDetails = function ({
       ${recordHeading(record.name, { subtitle: kind === '無' ? '' : kind, visual: icon })}
       ${recordNote(note)}
       ${recordProfile('', summary)}
-      ${affinitySection(record)}
-      ${animations('使用動畫', record.actions)}
+      ${storyItem ? '' : affinitySection(record)}
+      ${animations('使用動畫', actions)}
     </article>`;
-    bindAnimations(record.actions);
+    bindAnimations(actions);
   }
 
   function skillDetail(record) {

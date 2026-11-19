@@ -328,8 +328,10 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     const image = section === 'items' ? record.image : record.sprite || record.image || record.portrait;
     const unplaced = section === 'enemies' && ![...list(record.scenes), ...list(record.battles)]
       .some(id => sceneIndex.has(String(id)));
+    const storyItem = section === 'items' && itemCategory(record) === '劇情';
     const values = record.fields || {};
-    const cells = recordColumns[section].map(([, type, getValue]) => {
+    const cells = recordColumns[section].map(([label, type, getValue]) => {
+      if (storyItem && label !== '類別') return `<td class="record-cell-${type}"></td>`;
       const value = getValue(record, values);
       return `<td class="record-cell-${type}">${defined(value) ? (type === 'gender' ? genderLabel(value) : ['drop', 'skills'].includes(type) ? value : h(value)) : '<span class="record-cell-empty">—</span>'}</td>`;
     }).join('');
@@ -1089,7 +1091,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
         details ??= window.renderArchiveDetails({
           archive, main, h, list, defined, local, href, link, notice, number, img, sceneLink, isRecruitable,
           actorLink, recordLinks, fields, table, media, itemIndex, skillIndex, personIndex, sceneIndex,
-          enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel
+          enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel, itemCategory
         });
         const render = {
           characters: details.personDetail, enemies: details.enemyDetail, items: details.itemDetail, skills: details.skillDetail
