@@ -16,14 +16,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     skills: '<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
     gallery: '<rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-5 4 3 4-6 4 5"/>'
   };
-  const topics = [
-    { key: 'maps', name: '地圖' },
-    { key: 'characters', name: '主角' },
-    { key: 'enemies', name: '敵人' },
-    { key: 'items', name: '道具' },
-    { key: 'skills', name: '必殺技' },
-    { key: 'gallery', name: '圖片集' }
-  ];
+  const topics = ['maps', 'characters', 'enemies', 'items', 'skills', 'gallery'].map(key => ({
+    key, name: document.querySelector(`#navigation [data-page-link="${key}"]`).textContent.trim()
+  }));
 
   const byTopic = new Map(topics.map(topic => [topic.key, topic]));
   const first = new Intl.NumberFormat('zh-TW');
@@ -102,7 +97,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   const campus = sceneIndex.get(String(archive.featured?.scene)) || scenes.find(scene => scene.image);
 
   function heading(title, additional = '') {
-    return `<header class="page-heading compact-heading"><h1>${h(title)}</h1>
+    return `<header class="page-heading compact-heading"><h1 class="utility-title">${h(title)}</h1>
       ${additional ? `<p class="page-meta">${additional}</p>` : ''}</header>`;
   }
 
@@ -406,7 +401,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   }
 
   function renderRoster() {
-    main.innerHTML = `<section class="roster binder-paper"><h1 class="roster-heading">主要角色</h1>${rosterCards(catalogs.characters, true)}</section>`;
+    main.innerHTML = `<section class="roster binder-paper"><h1 class="roster-heading">${h(main.dataset.rosterTitle)}</h1>${rosterCards(catalogs.characters, true)}</section>`;
   }
 
   function portraitImages(person) {
@@ -440,7 +435,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
 
   function renderGallery() {
     main.innerHTML = `<article class="photo-album collection-paper binder-paper">
-      <div class="collection-toolbar"><h1 class="collection-title">圖片集</h1>
+      <div class="collection-toolbar"><h1 class="collection-title">${h(byTopic.get('gallery').name)}</h1>
         <form class="album-form filters" role="search"><label><span class="visually-hidden">搜尋角色</span><input type="search" placeholder="搜尋角色"></label></form>
       </div><div class="album-results"></div></article>`;
     const form = main.querySelector('.album-form');
@@ -981,7 +976,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     const encounters = mapEncounters(scene, period);
     main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}" data-period="${h(period)}">
       <header class="atlas-heading">
-        <h1>${h(titleOf(scene))}</h1>
+        <h1 class="map-scene-title">${h(titleOf(scene))}</h1>
         <div class="atlas-controls">
           ${mapPicker(scene)}
           <label class="atlas-period"><span class="atlas-control-label">時期</span><select data-map-period><option value="">全部時期</option>${periodOptions.map(option =>

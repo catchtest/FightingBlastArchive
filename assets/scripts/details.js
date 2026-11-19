@@ -371,7 +371,7 @@ window.renderArchiveDetails = function ({
       restFields(record, [...skillFields.map(([key]) => key), '敵我', '範圍']) + affinitySection(record) + learning + related;
     const motion = animations('招式動畫', record.actions);
     main.innerHTML = `<article class="record-shell record-shell--skill binder-paper">
-      ${recordReturn('skills', '必殺技')}
+      ${recordReturn('skills', '招式')}
       ${recordHeading(record.name)}
       ${recordNote(note)}
       ${recordProfile('', summary)}

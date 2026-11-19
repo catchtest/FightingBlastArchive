@@ -227,6 +227,7 @@
 
   function restoreFileLinks(container) {
     for (const anchor of container.querySelectorAll('a[href]')) {
+      if (anchor.getAttribute('href') === '#') continue;
       const target = new URL(anchor.href);
       const section = getRoute(target)?.section;
       if (section) {
@@ -249,7 +250,10 @@
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const anchor = event.target.closest('a[href]');
     if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
-    if (!anchor.getAttribute('href').startsWith('#') && navigateArchive(anchor.href, false, anchor)) event.preventDefault();
+    const destination = anchor.getAttribute('href');
+    if (destination === '#' || (!destination.startsWith('#') && navigateArchive(anchor.href, false, anchor))) {
+      event.preventDefault();
+    }
   });
   window.addEventListener('popstate', () => {
     const target = new URL(location.href);

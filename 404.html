@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>404 · 找不到頁面｜疾風少年隊・校園圖鑑</title>
+  <base id="page-root" href="/FightingBlastArchive/">
+  <script>
+    const root = document.getElementById('page-root');
+    if (location.protocol === 'file:') root.href = './';
+    else if (!location.pathname.startsWith(root.getAttribute('href'))) root.href = '/';
+  </script>
+  <link rel="stylesheet" href="assets/site.css">
   <style>
     body {
       display: grid;
@@ -26,12 +33,7 @@
 <body>
   <main>
     <h1>404 · 找不到頁面</h1>
-    <a id="home" href="/FightingBlastArchive/">返回首頁</a>
+    <a href="index.html">返回首頁</a>
   </main>
-  <script>
-    const home = document.getElementById('home');
-    if (location.protocol === 'file:') home.href = 'index.html';
-    else if (!location.pathname.startsWith(home.getAttribute('href'))) home.href = '/';
-  </script>
 </body>
 </html>

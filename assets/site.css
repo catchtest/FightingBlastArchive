@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "LXGW WenKai Mono TC";
+  src: url("fonts/LXGWWenKaiMonoTC.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   --ink: #30312e;
   --deep: #103c35;
@@ -16,6 +24,9 @@
 html { font-size: 16px; overflow-y: scroll; scrollbar-gutter: stable; }
 h1, h2, h3, p, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.22; }
+h1:not(.home-title, .map-scene-title, .record-heading h1, .utility-title), #navigation .nav-link {
+  font-family: "LXGW WenKai Mono TC", var(--sans);
+}
 a { color: inherit; text-underline-offset: .18em; }
 a:hover { color: var(--rust); }
 button, input, select { font: inherit; color: inherit; }
@@ -805,6 +816,16 @@ body:has(.record-shell) { background: #ece8dc; }
 .home-party .roster-photo { background: transparent; border: 0; padding-inline: 0; }
 .home-party .roster-entry { width: 100%; }
 .home-introduction { line-height: 1.9; }
+.home-footer {
+  max-width: 1200px;
+  margin-inline: auto;
+  border-top: 1px solid var(--line);
+  padding-block: 20px;
+  color: var(--muted);
+}
+.home-footer-credit { margin-top: 4px; }
+.home-footer-credit a { color: var(--forest); }
+.home-footer-credit a:hover { color: var(--rust); }
 @media(max-width:800px){.home-facts {grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:480px){.home-cover, .home-about, .home-party {padding:22px 16px}.home-facts {grid-template-columns:1fr;}}
 
@@ -1062,7 +1083,18 @@ a.album-link:is(:hover, :focus-visible) .album-photo { border-color: #91a89c; bo
 .album-image img { max-width: none; width: auto; height: auto; image-rendering: pixelated; }
 .album-photo figcaption { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding-top: 10px; font-size: 1.05rem; font-weight: 700; }
 .album-photo figcaption small { color: #8b8b7d; font-size: .75rem; font-weight: 400; }
-@media (760px < width <= 1060px) { .nav-link { flex-basis: 80px; padding-inline: 8px; } }
+@media (760px < width <= 1060px) {
+  .nav-notes { gap: clamp(4px, .65vw, 8px); }
+  .nav-link {
+    flex: 1 1 0;
+    max-width: 92px;
+    gap: 5px;
+    padding-inline: 4px;
+    font-size: .9375rem;
+    transform: translateY(var(--lift));
+  }
+  .nav-link + .nav-link { margin-left: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) { .nav-link { transition: none; } }
 
