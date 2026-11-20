@@ -1,8 +1,8 @@
 'use strict';
 
 window.renderArchiveDetails = function ({
-  archive, main, h, list, defined, local, href, link, notice, number, img, sceneLink, isRecruitable,
-  actorLink, recordLinks, fields, table, media, itemIndex, skillIndex, personIndex, sceneIndex,
+  archive, main, h, list, defined, local, href, link, notice, img, sheetFor, spriteData, sceneLink, isRecruitable,
+  titleOf, genderLabel, itemIndex, skillIndex, personIndex, sceneIndex,
   enemyIndex, actors, people, genderIcon, skillPower, itemUseLabel, itemCategory
 }) {
   const battleWidth = 320;
@@ -13,6 +13,55 @@ window.renderArchiveDetails = function ({
   window.addEventListener('resize', () => {
     main.querySelector('.animation-viewer')?.dispatchEvent(new Event('fit-viewer'));
   });
+
+  const formatter = new Intl.NumberFormat('zh-TW');
+  const number = value => formatter.format(Number(value) || 0);
+
+  function actorLink(id) {
+    const actor = actors.get(String(id));
+    if (!actor) return '';
+    if (enemyIndex.has(String(id))) return link('enemies', id, actor.name, 'chip');
+    if (isRecruitable(personIndex.get(String(actor.person)))) return link('characters', actor.person, actor.name, 'chip');
+    return `<span class="tag">${h(actor.name)}</span>`;
+  }
+
+  function recordLinks(section, ids, index) {
+    return list(ids).map(id => {
+      const record = index.get(String(id));
+      return record ? link(section, id, titleOf(record), 'chip') : '';
+    }).join(' ');
+  }
+
+  function restFields(record, omitted = [], renderField) {
+    const values = { ...record.fields };
+    if (!defined(values['性別']) && defined(values['姓別'])) values['性別'] = values['姓別'];
+    const omit = [...technical, ...omitted];
+    const entries = Object.entries(values).filter(([label, value]) => !omit.includes(label) && defined(value));
+    if (!entries.length) return '';
+    return `<dl class="attributes">${entries.map(([label, value]) => {
+      const rendered = renderField?.(label);
+      if (rendered) return rendered;
+      const text = Array.isArray(value) ? value.join('、') : String(value);
+      const wide = text.includes('\n') || text.length > 50;
+      return `<div class="attribute${wide ? ' attribute-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${label === '性別' ? genderLabel(text) : h(text)}</dd></div>`;
+    }).join('')}</dl>`;
+  }
+
+  function table(headers, rows, showHeader = true) {
+    if (!rows.length) return '';
+    const heading = showHeader ? `<thead><tr>${headers.map(name => `<th scope="col">${h(name)}</th>`).join('')}</tr></thead>` :
+      `<caption class="visually-hidden">${headers.map(h).join('、')}</caption><colgroup><col class="sheet-label"><col></colgroup>`;
+    return `<table class="sheet">${heading}
+      <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+
+  function media(src, alt) {
+    if (!local(src)) return '';
+    const image = img(src, alt, 'loading="lazy" decoding="async"');
+    const content = sheetFor(spriteData.images?.[src]) ? image :
+      `<a href="${h(src)}" target="_blank" rel="noopener" aria-label="${h(`開啟原圖 ${alt}`)}">${image}</a>`;
+    return `<figure><div class="media-frame">${content}</div></figure>`;
+  }
 
   function itemLink(value) {
     const item = itemIndex.get(String(value)) || itemNames.get(value);
@@ -36,7 +85,7 @@ window.renderArchiveDetails = function ({
         <label class="animation-scale"><span class="visually-hidden">動畫倍率</span><select data-scale>${zoomOptions.map(([value, label]) => `<option value="${value}"${value === '2' ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       </header>
       ${picker}
-      <div class="pixel-stage battle-stage" tabindex="0" aria-label="戰鬥動畫">${img(clips[0].image, clips[0].label, `width="${battleWidth}" height="${battleHeight}"`, false)}</div>
+      <div class="battle-stage" tabindex="0" aria-label="戰鬥動畫">${img(clips[0].image, clips[0].label, `width="${battleWidth}" height="${battleHeight}"`, false)}</div>
     </section>`;
   }
 
@@ -209,12 +258,6 @@ window.renderArchiveDetails = function ({
     return statStrip('能力與用途', [...bonuses, ...values, ['目標', record.targetLabel], ...effects]);
   }
 
-  function restFields(record, omitted = [], renderField) {
-    const values = { ...record.fields };
-    if (!defined(values['性別']) && defined(values['姓別'])) values['性別'] = values['姓別'];
-    return fields(values, [...technical, ...omitted], renderField);
-  }
-
   function affinitySection(record, hideDefault = false) {
     const defenses = record.affinities || {};
     const gender = record.genderAffinity || {};
@@ -249,7 +292,7 @@ window.renderArchiveDetails = function ({
   function growthSection(growth) {
     if (!growth || !list(growth.stats).length) return '';
     return recordSection('升級成長',
-      statStrip('', growth.stats.map(stat => [stat.name, plusRange(stat.minimum, stat.maximum)])), 'growth-block');
+      statStrip('', growth.stats.map(stat => [stat.name, plusRange(stat.minimum, stat.maximum)])));
   }
 
   function locationLinks(record) {
@@ -266,13 +309,12 @@ window.renderArchiveDetails = function ({
     return { label, rate, links, row: recordLine(label, content, links ? 'record-line--skill-rate' : '') };
   }
 
-  function actorSummary(actor, includeSkills = true) {
-    if (!actor) return '';
+  function actorSummary(actor) {
     const { 性別, 必殺率, 打擊屬性, 打擊特效, 出現率, ...otherFields } = actor.fields || {};
-    const skills = includeSkills ? actorSkills(actor) : null;
+    const skills = actorSkills(actor);
     const summaryFields = {
       性別,
-      ...(skills?.row ? { [skills.label]: skills.rate || skills.links } : {}),
+      ...(skills.row ? { [skills.label]: skills.rate || skills.links } : {}),
       普攻屬性: 打擊屬性,
       普攻暴擊: percentage(必殺率),
       普攻特效: defined(打擊特效) && 打擊特效 !== '無' && defined(出現率) ? `${打擊特效} (${出現率}%)` : 打擊特效,
@@ -282,7 +324,7 @@ window.renderArchiveDetails = function ({
     const summary = { fields };
     return statStrip('戰鬥能力', valuesFor(summary, combatFields)) +
       restFields(summary, [...combatFields.map(([key]) => key), '特攻數量', '使用機率', '得到物品', '得到率'],
-        label => label === skills?.label && skills.links ? skills.row : '');
+        label => label === skills.label && skills.links ? skills.row : '');
   }
 
   function actorRecords(actor, locations = true, related = '', skillRow = '') {
@@ -305,12 +347,9 @@ window.renderArchiveDetails = function ({
 
   function personDetail(person) {
     const battle = actors.get(String(person.combat ?? person.enemy));
-    const recruitable = isRecruitable(person);
     const portrait = person.image || person.portrait;
     const entries = list(list(person.actions).length ? person.actions : battle?.actions);
     const initial = Object.entries(person.initialEquipment || {}).map(([slot, item]) => [h(slot), itemLink(item)]);
-    const evidence = list(person.evidence).filter(row => !/圖示|旗標/.test(row.note)).map(row =>
-      `<p>${sceneIndex.has(row.scene) ? sceneLink(row.scene) + ' · ' : ''}${h(row.note)}</p>`).join('');
     const training = list(person.learnedSkills).flatMap(entry => {
       const skill = skillIndex.get(String(entry.id));
       return skill ? [[link('skills', skill.id, skill.name), h(skill.fields?.['必殺技屬性'] || '—'),
@@ -319,7 +358,7 @@ window.renderArchiveDetails = function ({
     const gender = battle?.fields?.['性別'] || person.fields?.['性別'] || person.fields?.['姓別'] || '';
     const description = person.description || person.fields?.['人物說明'];
     const introduction = description ? `<div class="person-introduction">${recordNote(description)}</div>` : '';
-    const summary = (recruitable ? '' : restFields(person)) + growthSection(person.growth) +
+    const summary = growthSection(person.growth) +
       recordSection('初始裝備', table(['類別', '裝備'], initial, false));
     const hasEnemy = enemyIndex.has(String(person.enemy));
     main.innerHTML = `<article class="record-shell record-shell--person binder-paper">${recordReturn('characters', '主要角色')}
@@ -330,11 +369,9 @@ window.renderArchiveDetails = function ({
       </div>
       ${recordSection('特技習得', `<div class="learning-scroll">${table(['特技', '屬性', '威力', '目標', '習得方式'], training)}</div>`, 'learning-table')}
       ${equipment(person)}
-      ${!recruitable ? recordSection('出現地點', locationLinks(person)) + recordSection('作品記錄', evidence) : ''}
       ${hasEnemy ? recordSection('戰鬥資料', link('enemies', person.enemy, '查看敵人資料')) : `
-        ${!recruitable ? actorSummary(battle, !training.length) : ''}
-        ${affinitySection(battle || person, recruitable)}
-        ${actorRecords(battle, false, '', recruitable && !training.length ? actorSkills(battle).row : '')}`}
+        ${affinitySection(battle || person, true)}
+        ${actorRecords(battle, false, '', training.length ? '' : actorSkills(battle).row)}`}
       ${portraitSection(person, portrait, person.name)}
       ${animations('戰鬥動作', entries)}
     </article>`;
@@ -368,7 +405,7 @@ window.renderArchiveDetails = function ({
     const note = String(record.fields?.['說明'] || '').replace(/(\p{Script=Han})\n(?=\p{Script=Han})/gu, '$1');
     const stats = storyItem ? statStrip('能力與用途', [['類別', category]]) : itemStats(record);
     const actions = storyItem ? [] : record.actions;
-    const summary = stats + `<div class="record-columns item-access">
+    const summary = stats + `<div>
       ${recordSection('取得方式', sourceList(record.sources) || '<p>未記載取得來源。</p>')}
       ${recordSection('可裝備者', compatible.map(person => link('characters', person.id, person.name, 'chip')).join(' '))}
     </div>`;
@@ -391,12 +428,12 @@ window.renderArchiveDetails = function ({
     const note = rawNote.replace(/^屬性\s*[:：][^\n]*(?:\n|$)/, '');
     const learning = recordSection('習得方式', table(['人物', '習得方式'], learners.map(({ person, sources }) =>
       [link('characters', person.id, person.name), sourceList(sources)]), false), 'skill-learning');
-    const related = recordSection('使用此特技的敵人', enemies.length ? `<div class="skill-enemies">${enemies.map(enemy => link('enemies', enemy.id, enemy.name)).join(' ')}</div>` : '', 'skill-enemy-users');
+    const related = recordSection('使用此特技的敵人', enemies.length ? `<div class="skill-enemies">${enemies.map(enemy => link('enemies', enemy.id, enemy.name)).join(' ')}</div>` : '');
     const summary = statStrip('特技效果', [...valuesFor(record, skillFields).map(([label, value]) =>
       [label, label === '威力' ? skillPower(value) : value]), ['目標', record.targetLabel]]) +
       restFields(record, [...skillFields.map(([key]) => key), '敵我', '範圍']) + affinitySection(record) + learning + related;
     const motion = animations('特技動畫', record.actions);
-    main.innerHTML = `<article class="record-shell record-shell--skill binder-paper">
+    main.innerHTML = `<article class="record-shell binder-paper">
       ${recordReturn('skills', '特技')}
       ${recordHeading(record.name)}
       ${recordNote(note)}
@@ -406,5 +443,5 @@ window.renderArchiveDetails = function ({
     bindAnimations(record.actions);
   }
 
-  return { personDetail, enemyDetail, itemDetail, skillDetail };
+  return { characters: personDetail, enemies: enemyDetail, items: itemDetail, skills: skillDetail };
 };

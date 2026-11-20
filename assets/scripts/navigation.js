@@ -11,7 +11,7 @@
       delete element.dataset.imageSrc;
     }
     if (element.dataset.spriteSrc) {
-      element.style.setProperty('--sprite-image', `url("${element.dataset.spriteSrc}")`);
+      element.style.backgroundImage = `url("${element.dataset.spriteSrc}")`;
       delete element.dataset.spriteSrc;
     }
   }
@@ -87,7 +87,7 @@
   }
 
   function scriptList(doc, id) {
-    return [...doc.getElementById(id).content.querySelectorAll('script[src]')];
+    return [...(doc.getElementById(id)?.content.querySelectorAll('script[src]') || [])];
   }
 
   function readPage(doc, section) {

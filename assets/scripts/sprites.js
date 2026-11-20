@@ -45,7 +45,7 @@ window.createSchoolImages = function (spriteData) {
       `--sprite-x:${-x}px`, `--sprite-y:${-y}px`,
       `--sheet-width:${sheet.width}px`, `--sheet-height:${sheet.height}px`,
       `--sprite-default-scale:${factor}`,
-      ...(lazy ? [] : [`--sprite-image:url("${url}")`])
+      ...(lazy ? [] : [`background-image:url("${url}")`])
     ].join(';');
     const deferred = lazy ? ` data-sprite-src="${h(url)}"` : '';
     return `<span class="pixel-sprite"${label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"'}${deferred} style="${h(style)}"></span>`;
@@ -55,9 +55,10 @@ window.createSchoolImages = function (spriteData) {
     const safe = local(src);
     if (!safe) return '';
     const packed = allowSprite && sprite(spriteData.images?.[safe], alt, 1, options.includes('loading="lazy"'));
+    if (packed) return packed;
     const loading = /\bloading=/.test(options) ? '' : ' loading="lazy"';
     const decoding = /\bdecoding=/.test(options) ? '' : ' decoding="async"';
-    return packed || `<img src="${h(safe)}" alt="${h(alt)}"${loading}${decoding} ${options}>`;
+    return `<img src="${h(safe)}" alt="${h(alt)}"${loading}${decoding} ${options}>`;
   }
 
   return { h, local, sheetFor, sprite, img };
