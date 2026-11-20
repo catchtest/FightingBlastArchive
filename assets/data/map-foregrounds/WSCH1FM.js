@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["WSCH1FM"] = {"size":[475,340],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,150,206,275,74,"assets/images/map-foregrounds/93bc53a3d04195181b28f3c3.webp"]],"states":{}};

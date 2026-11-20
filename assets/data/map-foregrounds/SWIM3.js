@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["SWIM3"] = {"size":[300,300],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,75,100,211,160,"assets/images/map-foregrounds/1101caa6667a249202a519f9.webp"]],"states":{}};

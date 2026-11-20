@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["TUN8"] = {"size":[475,340],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,0,80,343,160,"assets/images/map-foregrounds/b2e83d887a1a0c1ee93abb75.webp"]],"states":{}};

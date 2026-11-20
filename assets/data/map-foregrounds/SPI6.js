@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["SPI6"] = {"size":[600,500],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,144,350,236,"assets/images/map-foregrounds/7f146eabe861b0048ed0b247.webp"]],"states":{}};

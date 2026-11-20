@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["AIRP3"] = {"size":[775,320],"depths":[10000,20000],"characters":{"7,6":1},"events":{},"tiles":[[20000,0,0,240,80,272,145,"assets/images/map-foregrounds/56c7ebf2f7fa75082dbb71d6.webp"],[20000,0,0,512,80,263,145,"assets/images/map-foregrounds/3bd359b6c143be50743d3c43.webp"]],"states":{}};

@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["GYM11"] = {"size":[450,360],"depths":[10000,20000],"characters":{},"events":{"5":1},"tiles":[[20000,0,0,125,192,200,108,"assets/images/map-foregrounds/4a034d8467b8eff72be86085.webp"]],"states":{}};

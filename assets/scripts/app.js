@@ -167,7 +167,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   }
 
   function media(src, alt, caption = '') {
-    if (sheetFor(spriteData.images?.[src])) return `<figure><div class="media-frame">${img(src, alt)}</div>${caption ? `<figcaption class="media-caption">${h(caption)}</figcaption>` : ''}</figure>`;
+    if (sheetFor(spriteData.images?.[src])) return `<figure><div class="media-frame">${img(src, alt, 'loading="lazy"')}</div>${caption ? `<figcaption class="media-caption">${h(caption)}</figcaption>` : ''}</figure>`;
     return local(src) ? `<figure><div class="media-frame"><a href="${h(src)}" target="_blank" rel="noopener" aria-label="${h(`開啟原圖 ${alt}`)}">${img(src, alt, 'loading="lazy" decoding="async"')}</a></div>${caption ? `<figcaption class="media-caption">${h(caption)}</figcaption>` : ''}</figure>` : '';
   }
 
@@ -791,12 +791,13 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return [...points.values()];
   }
 
-  function npcMarker(npc, index, tileWidth, tileHeight) {
+  function npcMarker(scene, npc, index, tileWidth, tileHeight) {
     const [, , , width, height] = npc.rect;
     const x = npc.x * tileWidth + (npc.offset?.[0] ?? Math.floor(tileWidth / 2) - Math.floor(width / 2));
     const y = npc.y * tileHeight + (npc.offset?.[1] ?? Math.floor(tileHeight / 2) - height);
-    const style = `left:calc(${x}px * var(--atlas-zoom, 2));top:calc(${y}px * var(--atlas-zoom, 2))`;
-    const image = sprite(npc.rect);
+    const depth = window.schoolMapActorDepth(scene, npc, npc.y * tileHeight);
+    const style = `left:calc(${x}px * var(--atlas-zoom, 2));top:calc(${y}px * var(--atlas-zoom, 2));z-index:${depth}`;
+    const image = sprite(npc.rect, '', 1, true);
     return list(npc.conversations).length ? `<button class="atlas-npc" type="button" data-npc="${index}" style="${style}"
         aria-label="${h(`與${npc.name}對話`)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></button>` :
       `<span class="atlas-npc atlas-npc-static" style="${style}" role="img" aria-label="${h(npc.name)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></span>`;
@@ -814,19 +815,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       });
   }
 
-  function pickupMarker(pickup, index, tileWidth, tileHeight) {
+  function pickupMarker(scene, pickup, index, tileWidth, tileHeight) {
     const [x, y] = pickup.position;
     const first = pickup.records[0];
     const original = sheetFor(pickup.rect);
     const animation = local(pickup.animation?.image) ? pickup.animation : null;
-    const art = animation ? img(animation.image, '', `style="width:calc(${animation.width}px * var(--atlas-zoom));height:calc(${animation.height}px * var(--atlas-zoom))"`, false) : original ? sprite(pickup.rect) : '';
+    const art = animation ? img(animation.image, '', `style="width:calc(${animation.width}px * var(--atlas-zoom));height:calc(${animation.height}px * var(--atlas-zoom))"`, false) : original ? sprite(pickup.rect, '', 1, true) : '';
     const label = pickup.records.length > 1 && pickup.name.includes('、') ? `${first.name}等 ${pickup.records.length} 項` : pickup.name;
     const interactive = list(pickup.conversations).length > 0;
     const placed = (original || animation) && list(pickup.offset).length === 2;
     const left = placed ? x * tileWidth + pickup.offset[0] : art ? (x + .5) * tileWidth : x * tileWidth;
     const top = placed ? y * tileHeight + pickup.offset[1] : art ? (y + .5) * tileHeight : y * tileHeight;
+    const depth = art ? window.schoolMapActorDepth(scene, pickup, y * tileHeight, pickup.event) : 150000;
+    const size = art ? '' : `width:calc(${tileWidth}px * var(--atlas-zoom));height:calc(${tileHeight}px * var(--atlas-zoom))`;
+    const style = `left:calc(${left}px * var(--atlas-zoom));top:calc(${top}px * var(--atlas-zoom));z-index:${depth};${size}`;
     return `<${interactive ? `button type="button" data-pickup="${index}" aria-haspopup="dialog"` : 'span role="img"'} class="atlas-pickup${interactive ? '' : ' atlas-object-static'}${placed ? ' atlas-object-original' : ''}${animation ? ' atlas-object-animated' : ''}${art ? '' : ' atlas-object-trigger'}"
-      aria-label="${h(interactive ? pickup.name === '相關對話' ? '查看相關對話' : `查看${pickup.name}的相關對話` : pickup.name)}" style="left:calc(${left}px * var(--atlas-zoom));top:calc(${top}px * var(--atlas-zoom));${art ? '' : `width:calc(${tileWidth}px * var(--atlas-zoom));height:calc(${tileHeight}px * var(--atlas-zoom))`}">
+      aria-label="${h(interactive ? pickup.name === '相關對話' ? '查看相關對話' : `查看${pickup.name}的相關對話` : pickup.name)}" style="${style}">
       ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}${art || pickup.container || pickup.records.length ? `<span class="atlas-pickup-label">${h(label)}</span>` : ''}</${interactive ? 'button' : 'span'}>`;
   }
 
@@ -839,6 +843,20 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   let mapEdgeColors = {};
 
+  function mapArtwork(scene, width, height) {
+    const grid = window.schoolMapGrid(scene.image);
+    const name = titleOf(scene);
+    if (!grid) {
+      return img(scene.image, name, `class="atlas-map" width="${width}" height="${height}" loading="eager" draggable="false"`, false);
+    }
+    const tiles = grid.tiles.map(tile =>
+      `<img alt="" decoding="async" draggable="false" width="${tile.width}" height="${tile.height}" data-image-src="${h(tile.src)}"
+        data-tile-x="${tile.x}" data-tile-y="${tile.y}"
+        style="left:${tile.x / width * 100}%;top:${tile.y / height * 100}%;width:${tile.width / width * 100}%;height:${tile.height / height * 100}%">`).join('');
+    return `<div class="atlas-map atlas-map--tiles" role="img" aria-label="${h(name)}">
+      <canvas width="${width}" height="${height}" aria-hidden="true"></canvas>${tiles}</div>`;
+  }
+
   function atlasGraphic(scene, routes, npcs, pickups) {
     const [cols, rows] = list(scene.grid);
     const [tileWidth, tileHeight] = list(scene.tile);
@@ -847,14 +865,18 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     if (!local(scene.image) || !width || !height) return null;
     const edgeColor = mapEdgeColors[scene.image];
     const backdrop = edgeColor ? ` style="--map-edge-color:${edgeColor}"` : '';
+    const foreground = window.schoolForegroundTiles(scene.id, scene.image).map(([depth, mode, power, x, y, w, heightOfTile, image]) =>
+      `<img class="atlas-foreground" alt="" width="${w}" height="${heightOfTile}" decoding="async" data-image-src="${h(image)}"
+        style="left:${x / width * 100}%;top:${y / height * 100}%;width:${w / width * 100}%;height:${heightOfTile / height * 100}%;${window.schoolForegroundStyle(depth, mode, power)}">`).join('');
     return {
       width, height, tileWidth, tileHeight,
       html: `<div class="atlas-viewport"${backdrop} tabindex="0" aria-label="${h(`${titleOf(scene)}地圖，可捲動查看各處`)}">
         <div class="atlas-canvas" style="width:${width * 2}px;height:${height * 2}px;--atlas-zoom:2">
-          ${img(scene.image, titleOf(scene), `class="atlas-map" width="${width}" height="${height}" decoding="async" draggable="false"`, false)}
+          ${mapArtwork(scene, width, height)}
+          ${foreground}
           ${routes.map((route, index) => routeMarker(route, index, scene, pickups)).join('')}
-          ${npcs.map((npc, index) => npcMarker(npc, index, tileWidth, tileHeight)).join('')}
-          ${pickups.map((pickup, index) => pickupMarker(pickup, index, tileWidth, tileHeight)).join('')}
+          ${npcs.map((npc, index) => npcMarker(scene.id, npc, index, tileWidth, tileHeight)).join('')}
+          ${pickups.map((pickup, index) => pickupMarker(scene.id, pickup, index, tileWidth, tileHeight)).join('')}
         </div>
       </div>`
     };
@@ -865,6 +887,16 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     view.addEventListener('dragstart', event => event.preventDefault());
     view.addEventListener('selectstart', event => event.preventDefault());
     const canvas = main.querySelector('.atlas-canvas');
+    const mapCanvas = canvas.querySelector('.atlas-map--tiles canvas');
+    if (mapCanvas) {
+      const context = mapCanvas.getContext('2d');
+      for (const tile of mapCanvas.parentElement.querySelectorAll('img')) {
+        tile.addEventListener('load', () => {
+          context.drawImage(tile, Number(tile.dataset.tileX), Number(tile.dataset.tileY));
+          tile.remove();
+        }, { once: true });
+      }
+    }
     const zoomPicker = main.querySelector('[data-map-zoom]');
     const params = new URLSearchParams(location.search);
     const [cols, rows] = list(scene.grid);
@@ -997,9 +1029,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       const next = mapPeriod = periodPicker.value;
       try { sessionStorage.setItem(mapPeriodKey, next); } catch { /* Optional preference storage. */ }
       const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
-      const preview = new Image();
-      preview.src = mapImage(scene, next);
-      try { await preview.decode(); } catch { /* The normal image element reports missing assets. */ }
+      await preloadMap(mapImage(scene, next));
       if (!periodPicker.isConnected || next !== mapPeriod) return;
       atlasDetail(scene, next);
       if (mapZoom !== 'window') {
@@ -1060,16 +1090,20 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     itemSourcesLoaded = true;
   }
 
+  function preloadMap(image) {
+    if (!local(image) || window.schoolMapGrid(image)) return;
+    const preview = new Image();
+    preview.src = image;
+    return preview.decode().catch(() => {});
+  }
+
   async function prepare(category, id) {
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
       try {
         const sceneReady = loadSceneSprites(scene.id);
         if (mapPeriod) await sceneReady;
-        const image = mapImage(scene, mapPeriod);
-        const nextMap = new Image();
-        if (local(image)) nextMap.src = image;
-        await Promise.all([local(image) && nextMap.decode().catch(() => {}), sceneReady]);
+        await Promise.all([preloadMap(mapImage(scene, mapPeriod)), sceneReady, window.loadSchoolForegrounds(scene.id, loadScript)]);
       } catch {
         return false;
       }

@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["GOV7"] = {"size":[450,380],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,169,300,151,"assets/images/map-foregrounds/51e2eab74e672c724bf79770.webp"]],"states":{}};

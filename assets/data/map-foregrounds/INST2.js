@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["INST2"] = {"size":[400,420],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,161,233,219,"assets/images/map-foregrounds/b51550ffbffcde875058c96c.webp"]],"states":{}};

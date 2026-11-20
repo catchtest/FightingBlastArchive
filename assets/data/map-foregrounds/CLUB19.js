@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["CLUB19"] = {"size":[425,400],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,150,120,225,220,"assets/images/map-foregrounds/f359852c3b5f53900834f3eb.webp"]],"states":{}};

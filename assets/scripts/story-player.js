@@ -30,12 +30,54 @@ window.mountSchoolStoryIndex = function (main) {
   index.querySelector('h1').after(resume);
 };
 
+const storyWidth = 320;
+const storyHeight = 200;
+
+function storyCamera(x, y, map) {
+  const clamp = (position, size, view) => size < view
+    ? Math.round((size - view) / 2) : Math.max(0, Math.min(size - view, Math.round(position)));
+  return [clamp(x, map.width, storyWidth), clamp(y, map.height, storyHeight)];
+}
+
+function visibleStoryTiles(grid, left, top, right, bottom) {
+  return grid.tiles.filter(tile => tile.x < right && tile.x + tile.width > left &&
+    tile.y < bottom && tile.y + tile.height > top);
+}
+
+function shotNumbers(steps, last) {
+  return new Set([last, ...steps.flatMap(([from, to]) => [from, to])]);
+}
+
+function loadStoryForegrounds(steps, last, stage, loadScript) {
+  const scenes = new Set([...shotNumbers(steps, last)].map(number => stage.shots[number][0]));
+  return Promise.all([...scenes].map(scene => window.loadSchoolForegrounds(scene, loadScript)));
+}
+
+function visibleForeground(tiles, left, top, right, bottom) {
+  return tiles.filter(([, , , x, y, w, h]) => x < right && x + w > left && y < bottom && y + h > top);
+}
+
 function storyFrameImages(frame, steps, last, stage, maps) {
-  const paths = new Set(frame.image ? [frame.image] : []);
-  for (const number of new Set([last, ...steps.flatMap(([from, to]) => [from, to])])) {
+  const paths = new Set(frame.image && !window.schoolMapGrid(frame.image) ? [frame.image] : []);
+  function addBackground(from, to) {
+    const path = from[1] || maps[from[0]];
+    if (!path) return;
+    const grid = window.schoolMapGrid(path);
+    const size = window.SCHOOL_MAP_FOREGROUNDS?.[from[0]]?.size;
+    if (!grid) paths.add(path);
+    const bounds = grid || (size && { width: size[0], height: size[1] });
+    if (bounds) {
+      const [x1, y1] = storyCamera(...from[2], bounds);
+      const [x2, y2] = storyCamera(...to[2], bounds);
+      const view = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2) + storyWidth, Math.max(y1, y2) + storyHeight];
+      if (grid) for (const tile of visibleStoryTiles(grid, ...view)) paths.add(tile.src);
+      for (const tile of visibleForeground(window.schoolForegroundTiles(from[0], path), ...view)) paths.add(tile[7]);
+    }
+  }
+  for (const [from, to] of steps) addBackground(stage.shots[from], stage.shots[to]);
+  for (const number of shotNumbers(steps, last)) {
     const shot = stage.shots[number];
-    const map = shot[1] || maps[shot[0]];
-    if (map) paths.add(map);
+    addBackground(shot, shot);
     for (const [, clip] of shot[3]) {
       for (const [rect] of stage.clips[clip]) {
         if (rect) paths.add(stage.sheets[rect[0]].image);
@@ -90,8 +132,10 @@ window.prepareSchoolStory = async function (id, position, progress, loadScript) 
   const frame = stage.frames[offset];
   const [last, steps] = frame.stage;
   const images = new Map();
-  await Promise.all([...storyFrameImages(frame, resume ? [] : steps, last, stage, maps)].map(path => loadStoryImage(images, path)));
-  return { images, stage, chapters, maps, chapterIndex, offset, page, resume, loadChapter };
+  const sequence = resume ? [] : steps;
+  await loadStoryForegrounds(sequence, last, stage, loadScript);
+  await Promise.all([...storyFrameImages(frame, sequence, last, stage, maps)].map(path => loadStoryImage(images, path)));
+  return { images, stage, chapters, maps, chapterIndex, offset, page, resume, loadChapter, loadScript };
 };
 
 function parseStoryIndex(value) {
@@ -106,7 +150,7 @@ function playableStoryFrames(frames) {
 
 window.renderSchoolStory = function ({ main, close, prepared }) {
   const { h, img: portrait } = window.createSchoolImages(window.SCHOOL_SPRITES);
-  const { images, chapters, maps, offset, page, resume, loadChapter } = prepared;
+  const { images, chapters, maps, offset, page, resume, loadChapter, loadScript } = prepared;
   let { stage, chapterIndex } = prepared;
   let playlist = playableStoryFrames(stage.frames);
   const days = new Map();
@@ -132,8 +176,10 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     <p class="story-status" role="status" hidden></p>
     <div class="story-area">
       <div class="story-screen">
-        <canvas width="320" height="200" aria-label="遊戲場景"></canvas>
-        <div class="story-layers" aria-hidden="true"><div class="story-light" hidden></div></div>
+        <div class="story-layers">
+          <canvas width="${storyWidth}" height="${storyHeight}" aria-label="遊戲場景"></canvas>
+          <div class="story-light" aria-hidden="true" hidden></div>
+        </div>
         <p class="story-end" hidden>THE END</p>
       </div>
     </div>
@@ -155,7 +201,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   const closeDialog = player.querySelector('.story-close-dialog');
   const screen = player.querySelector('.story-screen');
   const canvas = screen.querySelector('canvas');
-  const context = canvas.getContext('2d', { alpha: false });
+  const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   const layers = screen.querySelector('.story-layers');
   const light = screen.querySelector('.story-light');
   const ending = screen.querySelector('.story-end');
@@ -169,6 +215,8 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     [id, { frames: clip, ticks: clip.reduce((sum, frame) => sum + frame[3], 0) }]));
   let sprites = spriteClips(stage.clips);
   const spriteNodes = new Map();
+  const foregroundNodes = new Map();
+  const foregroundPixels = new WeakMap();
   const width = canvas.width, height = canvas.height;
   let index = first;
   let revision = 0;
@@ -226,7 +274,9 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     return shot[1] || maps[shot[0]];
   }
 
-  function prepare(frame, steps, last) {
+  async function prepare(frame, steps, last, request) {
+    await loadStoryForegrounds(steps, last, stage, loadScript);
+    if (request !== revision) return;
     const paths = storyFrameImages(frame, steps, last, stage, maps);
     const atlases = stage.sheets.map(sheet => sheet.image);
     for (const path of images.keys()) {
@@ -245,24 +295,30 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     return frames.at(-1);
   }
 
-  function drawSprites(actors, x, y, clock, lightDepth = Infinity) {
-    const visible = new Set();
-    for (const [order, [slot, clip, ax, ay, depth, start, loop]] of actors.entries()) {
+  function spritePoses(actors, clock) {
+    return actors.flatMap(([slot, clip, ax, ay, depth, start, loop]) => {
       const [rect, ox, oy] = spriteFrame(clip, clock - start, loop);
-      if (!rect) continue;
+      return rect ? [{ slot, rect, x: ax + ox, y: ay + oy, depth }] : [];
+    });
+  }
+
+  function drawSprites(poses, x, y) {
+    const visible = new Set();
+    for (const { slot, rect, x: ax, y: ay, depth } of poses) {
       const [sheet, sx, sy, width, height] = rect;
-      const left = Math.round(ax + ox - x), top = Math.round(ay + oy - y);
+      const left = Math.round(ax - x), top = Math.round(ay - y);
       visible.add(slot);
       let node = spriteNodes.get(slot);
       if (!node) {
         const element = document.createElement('span');
         element.className = 'story-sprite';
         element.dataset.slot = slot;
+        element.setAttribute('aria-hidden', 'true');
         layers.append(element);
         node = { element };
         spriteNodes.set(slot, node);
       }
-      const zIndex = order + (depth > lightDepth ? 1 : 0);
+      const zIndex = Math.round(depth) * 3 + 2;
       const style = `left:${left}px;top:${top}px;z-index:${zIndex};width:${width}px;height:${height}px;` +
         `background-position:-${sx}px -${sy}px;background-image:url("${stage.sheets[sheet].image}")`;
       if (node.style !== style) {
@@ -277,6 +333,84 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     }
   }
 
+  function drawForegrounds(tiles, x, y) {
+    const visible = new Set();
+    for (const tile of tiles) {
+      const [depth, mode, power, left, top, , , path] = tile;
+      const key = tile.join('/');
+      visible.add(key);
+      if (!foregroundNodes.has(key)) {
+        const image = document.createElement('img');
+        image.className = 'story-foreground';
+        image.alt = '';
+        image.style.cssText = window.schoolForegroundStyle(depth, mode, power);
+        image.src = path;
+        layers.append(image);
+        foregroundNodes.set(key, image);
+      }
+      foregroundNodes.get(key).style.transform = `translate(${left - x}px, ${top - y}px)`;
+    }
+    for (const [key, image] of foregroundNodes) {
+      if (visible.has(key)) continue;
+      image.remove();
+      foregroundNodes.delete(key);
+    }
+  }
+
+  function blendForeground(image, mode, power, left, top) {
+    let pixels = foregroundPixels.get(image);
+    if (!pixels) {
+      const sample = document.createElement('canvas');
+      sample.width = image.naturalWidth;
+      sample.height = image.naturalHeight;
+      const source = sample.getContext('2d', { willReadFrequently: true });
+      source.drawImage(image, 0, 0);
+      pixels = source.getImageData(0, 0, sample.width, sample.height);
+      foregroundPixels.set(image, pixels);
+    }
+    const x = Math.max(left, 0), y = Math.max(top, 0);
+    const cols = Math.min(left + pixels.width, width) - x;
+    const rows = Math.min(top + pixels.height, height) - y;
+    const target = context.getImageData(x, y, cols, rows);
+    for (let row = 0; row < rows; row += 1) {
+      let source = ((y - top + row) * pixels.width + x - left) * 4;
+      let dest = row * cols * 4;
+      for (let col = 0; col < cols; col += 1, source += 4, dest += 4) {
+        if (!pixels.data[source + 3]) continue;
+        for (let channel = 0; channel < 3; channel += 1) {
+          const s = pixels.data[source + channel] >> 3;
+          const d = target.data[dest + channel] >> 3;
+          const result = mode === 2 ? (d * power + s * (16 - power)) >> 4 : Math.min(31, d + s);
+          target.data[dest + channel] = (result * 255 / 31) | 0;
+        }
+      }
+    }
+    context.putImageData(target, x, y);
+  }
+
+  function paintMixedScene(tiles, poses, x, y, lightDepth, lightColor) {
+    drawForegrounds([]);
+    drawSprites([]);
+    light.hidden = true;
+    const operations = tiles.map(([depth, mode, power, left, top, , , path]) => [depth * 3, () => {
+      const image = drawable(path);
+      if (image && mode) blendForeground(image, mode, power, left - x, top - y);
+      else if (image) context.drawImage(image, left - x, top - y);
+    }]);
+    for (const pose of poses) {
+      const [sheet, sx, sy, w, h] = pose.rect;
+      const image = drawable(stage.sheets[sheet].image);
+      if (image) operations.push([Math.round(pose.depth) * 3 + 2, () =>
+        context.drawImage(image, sx, sy, w, h, Math.round(pose.x - x), Math.round(pose.y - y), w, h)]);
+    }
+    if (lightColor) operations.push([Math.round(lightDepth) * 3 + 1, () => {
+      context.fillStyle = lightColor;
+      context.fillRect(0, 0, width, height);
+    }]);
+    operations.sort((a, b) => a[0] - b[0]);
+    for (const [, draw] of operations) draw();
+  }
+
   function blend(a, b, fraction) {
     return a + (b - a) * fraction;
   }
@@ -287,39 +421,52 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     context.imageSmoothingEnabled = false;
     if (art) {
       drawSprites([]);
+      drawForegrounds([]);
       light.hidden = true;
       const cinematic = drawable(art);
       if (cinematic) context.drawImage(cinematic, 0, 0, width, height);
       return;
     }
-    const map = drawable(background(from));
+    const path = background(from);
+    const grid = window.schoolMapGrid(path);
+    const map = grid ? null : drawable(path);
     let x = Math.round(blend(from[2][0], to[2][0], fraction));
     let y = Math.round(blend(from[2][1], to[2][1], fraction));
-    if (map) {
-      if (map.naturalWidth < width) x = Math.round((map.naturalWidth - width) / 2);
-      else x = Math.max(0, Math.min(map.naturalWidth - width, x));
-      if (map.naturalHeight < height) y = Math.round((map.naturalHeight - height) / 2);
-      else y = Math.max(0, Math.min(map.naturalHeight - height, y));
+    if (grid) {
+      [x, y] = storyCamera(x, y, grid);
+      for (const tile of visibleStoryTiles(grid, x, y, x + width, y + height)) {
+        const art = drawable(tile.src);
+        if (art) context.drawImage(art, tile.x - x, tile.y - y);
+      }
+    } else if (map) {
+      [x, y] = storyCamera(x, y, { width: map.naturalWidth, height: map.naturalHeight });
       context.drawImage(map, -x, -y);
     }
     const destinations = new Map(to[3].map(actor => [actor[0], actor]));
     const origins = new Map(from[3].map(actor => [actor[0], actor]));
-    for (const [slot, actor] of destinations) {
-      if (!origins.has(slot)) origins.set(slot, actor);
-    }
-    const actors = [...origins.values()].map(actor => {
-      const target = destinations.get(actor[0]) || actor;
-      return [actor[0], target[1], blend(actor[2], target[2], fraction), blend(actor[3], target[3], fraction),
-        blend(actor[4], target[4], fraction), actor[5], actor[6]];
+    // Saved event actor depths are camera-relative. The original draw queue uses world Y.
+    const priority = (actor, shot) => actor[4] + (actor[0] < 1000 && shot[0] ? shot[2][1] + 2 : 0);
+    const slots = new Set([...origins.keys(), ...destinations.keys()]);
+    const actors = [...slots].map(slot => {
+      const start = origins.get(slot), finish = destinations.get(slot);
+      const actor = start || finish, target = finish || start;
+      const depth = blend(priority(actor, start ? from : to), priority(target, finish ? to : from), fraction);
+      return [slot, target[1], blend(actor[2], target[2], fraction), blend(actor[3], target[3], fraction), depth, actor[5], actor[6]];
     }).sort((left, right) => left[4] - right[4]);
     const [red, green, blue, opacity] = from[4].slice(0, 4).map((channel, axis) => blend(channel, to[4][axis], fraction));
     const lightDepth = from[4][4] ?? to[4][4] ?? Infinity;
-    drawSprites(actors, x, y, clock, lightDepth);
-    light.hidden = opacity <= 0;
-    if (opacity > 0) {
-      light.style.zIndex = actors.filter(actor => actor[4] <= lightDepth).length;
-      light.style.backgroundColor = `rgb(${red}% ${green}% ${blue}% / ${opacity / 16})`;
+    const lightColor = opacity > 0 ? `rgb(${red}% ${green}% ${blue}% / ${opacity / 16})` : '';
+    const poses = spritePoses(actors, clock);
+    const tiles = visibleForeground(window.schoolForegroundTiles(from[0], path), x, y, x + width, y + height);
+    if (location.protocol !== 'file:' && tiles.some(tile => tile[1])) {
+      paintMixedScene(tiles, poses, x, y, lightDepth, lightColor);
+      return;
     }
+    drawForegrounds(tiles, x, y);
+    drawSprites(poses, x, y);
+    light.hidden = !lightColor;
+    light.style.zIndex = Number.isFinite(lightDepth) ? Math.round(lightDepth) * 3 + 1 : 2147483647;
+    light.style.backgroundColor = lightColor;
   }
 
   function savePosition() {
@@ -343,7 +490,15 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     ending.hidden = true;
     talk.show(null);
     shown = false;
-    await prepare(frame, steps, last);
+    try {
+      await prepare(frame, steps, last, request);
+    } catch (error) {
+      if (request !== revision) return;
+      console.error(error);
+      status.textContent = '無法讀取場景圖層，請再試一次。';
+      status.hidden = false;
+      return;
+    }
     if (request !== revision) return;
 
     const final = stage.shots[last];
@@ -375,6 +530,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
         }
         if (frame.kind === 'end') {
           drawSprites([]);
+          drawForegrounds([]);
           light.hidden = true;
           context.fillStyle = '#000';
           context.fillRect(0, 0, width, height);

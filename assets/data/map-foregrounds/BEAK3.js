@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["BEAK3"] = {"size":[450,580],"depths":[10000,20000,30000],"characters":{},"events":{},"tiles":[[20000,0,0,50,220,350,120,"assets/images/map-foregrounds/840e3a0f382c53e08ca6f329.webp"],[30000,0,0,39,46,361,415,"assets/images/map-foregrounds/533d924d771ab586f192e40c.webp"]],"states":{}};

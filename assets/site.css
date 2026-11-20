@@ -77,13 +77,17 @@ img { display: block; image-rendering: pixelated; }
 .atlas-canvas { --sprite-scale: var(--atlas-zoom); position: relative; isolation: isolate; max-width: none; margin-inline: auto; }
 .atlas, .atlas * { -webkit-user-drag: none; }
 .atlas-map { display: block; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.atlas-map--tiles { position: absolute; inset: 0; }
+.atlas-map--tiles canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.atlas-map--tiles img { position: absolute; max-width: none; opacity: 0; }
+.atlas-foreground { position: absolute; max-width: none; pointer-events: none; image-rendering: pixelated; }
 .atlas-hotspot {
-  position: absolute; z-index: 4; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 5px;
+  position: absolute; z-index: 200000; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 26px; width: max-content; max-width: 17rem; padding: 2px 6px;
   color: #172e23; background: var(--gold); border: 2px solid #152f26; box-shadow: 2px 2px 0 #0e231db5;
   font-weight: 840; line-height: 1.15; text-align: center; text-decoration: none;
 }
-.atlas-hotspot:hover, .atlas-hotspot:focus-visible { z-index: 5; color: #fff9e8; background: #8e3828; border-color: #f7d272; }
+.atlas-hotspot:hover, .atlas-hotspot:focus-visible { z-index: 200001; color: #fff9e8; background: #8e3828; border-color: #f7d272; }
 
 .atlas-links { margin-block: 3px; }
 
@@ -183,16 +187,16 @@ img { display: block; image-rendering: pixelated; }
 .media-frame .pixel-sprite { margin-inline: auto; }
 
 .atlas-npc {
-  position: absolute; z-index: 2; display: block; min-height: 0; width: auto; max-width: none;
+  position: absolute; display: block; min-height: 0; width: auto; max-width: none;
   padding: 0; border: 0; border-radius: 0; transform: none; box-shadow: none;
   line-height: 0; background: transparent;
 }
 button.atlas-npc:is(:hover, :focus-visible) {
-  z-index: 3; background: transparent; filter: drop-shadow(0 0 2px #fff296);
+  background: transparent; filter: drop-shadow(0 0 2px #fff296);
 }
 button.atlas-npc:focus-visible { outline: 2px solid #fff296; outline-offset: 0; }
 .atlas-npc-static { cursor: default; pointer-events: none; }
-.atlas-pickup { position: absolute; z-index: 3; display: grid; justify-items: center; padding: 0; border: 0; background: transparent; color: #244c3c; transform: translate(-50%, -100%); cursor: pointer; }
+.atlas-pickup { position: absolute; display: grid; justify-items: center; padding: 0; border: 0; background: transparent; color: #244c3c; transform: translate(-50%, -100%); cursor: pointer; }
 .atlas-pickup-art { display: block; line-height: 0; filter: drop-shadow(0 1px 2px #101e16b0); }
 .atlas-pickup-art img { max-width: none; }
 .atlas-object-animated .atlas-pickup-art { filter: none; }
@@ -206,7 +210,6 @@ button.atlas-npc:focus-visible { outline: 2px solid #fff296; outline-offset: 0; 
 .atlas-object-trigger:is(:hover, :focus-visible) { outline: 1px dashed #fff3b4; outline-offset: 1px; }
 .atlas-canvas :is([data-npc], [data-pickup]) { outline: 1px dashed #fff3b473; outline-offset: 1px; }
 .atlas-canvas :is([data-npc], [data-pickup]):is(:hover, :focus-visible) { outline-color: #fff3b4; }
-.atlas-pickup:is(:hover, :focus-visible) { z-index: 3; }
 .atlas-pickup:is(:hover, :focus-visible) .atlas-pickup-label { background: #ffdf83; }
 .atlas-object-static { cursor: default; pointer-events: none; }
 .atlas-object-static .atlas-pickup-label { display: none; }
@@ -1333,6 +1336,7 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   transform-origin: top left;
 }
 .story-sprite { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; }
+.story-foreground { position: absolute; top: 0; left: 0; max-width: none; image-rendering: pixelated; }
 .story-screen .school-talk-stage { width: calc(100% - 2px); bottom: 1px; }
 .story-screen .school-talk-panel { font-size: clamp(13px, 2.83cqw, 52px); }
 .story-screen .school-talk-speaker { font-size: 1.08em; }

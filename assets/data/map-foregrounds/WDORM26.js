@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["WDORM26"] = {"size":[375,340],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,136,160,203,120,"assets/images/map-foregrounds/6aa63fd8c5afe80bba982c19.webp"]],"states":{}};

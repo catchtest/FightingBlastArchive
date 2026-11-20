@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["WAR"] = {"size":[300,320],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,50,90,200,190,"assets/images/map-foregrounds/c84bb472ce400bb5f8226f44.webp"]],"states":{}};

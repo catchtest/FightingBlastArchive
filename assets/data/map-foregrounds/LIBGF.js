@@ -1,0 +1,1 @@
+window.SCHOOL_MAP_FOREGROUNDS["LIBGF"] = {"size":[425,400],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,114,134,186,226,"assets/images/map-foregrounds/55889ce3c6d3a208e40d759e.webp"]],"states":{}};

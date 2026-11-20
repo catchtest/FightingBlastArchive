@@ -1,5 +1,24 @@
 'use strict';
 
+const schoolMapGrids = new Map();
+window.schoolMapGrid = function (path) {
+  if (schoolMapGrids.has(path)) return schoolMapGrids.get(path);
+  const entry = window.SCHOOL_MAP_TILES?.maps[path];
+  if (!entry) return null;
+  const { edge } = window.SCHOOL_MAP_TILES;
+  const [width, height, indices] = entry;
+  const columns = Math.ceil(width / edge);
+  const stem = path.split('/').at(-1).replace(/\.webp$/, '');
+  const tiles = indices.map((number, index) => {
+    const x = (index % columns) * edge, y = Math.floor(index / columns) * edge;
+    return { x, y, width: Math.min(edge, width - x), height: Math.min(edge, height - y),
+      src: `assets/images/map-tiles/${stem}/${number}.webp` };
+  });
+  const grid = { width, height, tiles };
+  schoolMapGrids.set(path, grid);
+  return grid;
+};
+
 window.createSchoolImages = function (spriteData) {
   const h = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -15,7 +34,7 @@ window.createSchoolImages = function (spriteData) {
     return sheet;
   }
 
-  function sprite(rect, label = '', scale = 1) {
+  function sprite(rect, label = '', scale = 1, lazy = false) {
     const sheet = sheetFor(rect);
     if (!sheet) return '';
     const [, x, y, width, height] = rect;
@@ -25,16 +44,20 @@ window.createSchoolImages = function (spriteData) {
       `--sprite-width:${width}px`, `--sprite-height:${height}px`,
       `--sprite-x:${-x}px`, `--sprite-y:${-y}px`,
       `--sheet-width:${sheet.width}px`, `--sheet-height:${sheet.height}px`,
-      `--sprite-image:url("${url}")`, `--sprite-default-scale:${factor}`
+      `--sprite-default-scale:${factor}`,
+      ...(lazy ? [] : [`--sprite-image:url("${url}")`])
     ].join(';');
-    return `<span class="pixel-sprite"${label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"'} style="${h(style)}"></span>`;
+    const deferred = lazy ? ` data-sprite-src="${h(url)}"` : '';
+    return `<span class="pixel-sprite"${label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"'}${deferred} style="${h(style)}"></span>`;
   }
 
   function img(src, alt = '', options = '', allowSprite = true) {
     const safe = local(src);
     if (!safe) return '';
-    const packed = allowSprite && sprite(spriteData.images?.[safe], alt);
-    return packed || `<img src="${h(safe)}" alt="${h(alt)}" ${options}>`;
+    const packed = allowSprite && sprite(spriteData.images?.[safe], alt, 1, options.includes('loading="lazy"'));
+    const loading = /\bloading=/.test(options) ? '' : ' loading="lazy"';
+    const decoding = /\bdecoding=/.test(options) ? '' : ' decoding="async"';
+    return packed || `<img src="${h(safe)}" alt="${h(alt)}"${loading}${decoding} ${options}>`;
   }
 
   return { h, local, sheetFor, sprite, img };

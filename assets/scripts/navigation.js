@@ -2,6 +2,47 @@
   'use strict';
 
   const main = document.querySelector('#content');
+
+  const deferredMedia = '[data-image-src], [data-sprite-src]';
+
+  function revealSchoolMedia(element) {
+    if (element.dataset.imageSrc) {
+      element.src = element.dataset.imageSrc;
+      delete element.dataset.imageSrc;
+    }
+    if (element.dataset.spriteSrc) {
+      element.style.setProperty('--sprite-image', `url("${element.dataset.spriteSrc}")`);
+      delete element.dataset.spriteSrc;
+    }
+  }
+
+  const mediaObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      mediaObserver.unobserve(target);
+      revealSchoolMedia(target);
+    }
+  }, { rootMargin: '128px' }) : null;
+
+  function visitSchoolMedia(node, visit) {
+    if (!(node instanceof Element)) return;
+    if (node.matches(deferredMedia)) visit(node);
+    for (const element of node.querySelectorAll(deferredMedia)) visit(element);
+  }
+
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (mediaObserver) {
+        for (const node of record.removedNodes) visitSchoolMedia(node, target => mediaObserver.unobserve(target));
+      }
+      for (const node of record.addedNodes) {
+        visitSchoolMedia(node, mediaObserver ? target => mediaObserver.observe(target) : revealSchoolMedia);
+      }
+    }
+  }).observe(main, { childList: true, subtree: true });
+
+  visitSchoolMedia(main, mediaObserver ? target => mediaObserver.observe(target) : revealSchoolMedia);
+
   const skipLink = document.querySelector('.skip-link');
   const description = document.querySelector('meta[name="description"]');
   const navigationScript = document.currentScript.src;
