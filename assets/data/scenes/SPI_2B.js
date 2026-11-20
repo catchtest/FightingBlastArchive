@@ -1,1 +1,1 @@
-window.SCHOOL_SCENES["SPI_2B"] = {"lines":[],"conversations":[],"npcs":[],"objects":[{"event":0,"x":17,"y":21,"name":"基地門F","rect":[1,1935,0,107,216],"offset":[-58,-116],"conversations":[],"periods":[[]]},{"event":1,"x":6,"y":10,"name":"基地電梯B","rect":[1,3631,0,125,80],"offset":[-50,-60],"conversations":[],"periods":[[]]}]};
+window.SCHOOL_SCENES["SPI_2B"] = {"lines":[],"conversations":[],"npcs":[],"objects":[[0,17,21,"基地門F",[1,1935,0,107,216],[],[[]],[-58,-116]],[1,6,10,"基地電梯B",[1,3631,0,125,80],[],[[]],[-50,-60]]]};

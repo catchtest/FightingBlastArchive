@@ -54,13 +54,25 @@ function loadStoryImage(images, path) {
   return images.get(path).ready;
 }
 
+function unpackStoryChapter(data) {
+  if (!data.actorSets) return data;
+  const { actors, actorSets, views, frameMetadata, clips } = data;
+  const casts = actorSets.map(cast => cast.map(number => actors[number]));
+  const shots = Object.fromEntries(Object.entries(data.shots).map(([number, [view, cast, tick]]) => {
+    const [scene, image, camera, light] = views[view];
+    return [number, [scene, image, camera, casts[cast], light, tick]];
+  }));
+  const frames = data.frames.map(([text, stage, metadata]) => ({ text, stage, ...frameMetadata[metadata] }));
+  return { frames, shots, clips };
+}
+
 window.prepareSchoolStory = async function (id, position, progress, loadScript) {
   const { chapters, sheets, maps } = window.SCHOOL_STORY_INDEX;
   const chunks = window.SCHOOL_STORY_CHAPTERS ??= Object.create(null);
   async function loadChapter(chapterId) {
     if (!chunks[chapterId]) await loadScript(`assets/data/story/${chapterId}.js`);
     if (!chunks[chapterId]) throw new Error(`Story chapter is missing: ${chapterId}`);
-    return { ...chunks[chapterId], sheets };
+    return chunks[chapterId] = { ...unpackStoryChapter(chunks[chapterId]), sheets };
   }
   const savedIndex = Number.isSafeInteger(progress?.frame)
     ? chapters.findIndex(entry => entry.id === progress.chapter) : -1;

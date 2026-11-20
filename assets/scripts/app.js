@@ -563,9 +563,17 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
       `${target}&x=${x}&y=${y}${layer}` : target;
   }
 
+  function unpackRoute(route) {
+    if (!Array.isArray(route)) return route;
+    const [x, y, sourceLayer, points, events, primary, variants = [null]] = route;
+    const arrivalRecord = ([target, label, arrival, arrivalLayer]) => ({ target, label, arrival, arrivalLayer });
+    return { x, y, sourceLayer, points, events, ...arrivalRecord(primary),
+      variants: variants.map(option => arrivalRecord(option ?? primary)) };
+  }
+
   function mapRoutes(scene) {
     const [cols, rows] = list(scene.grid);
-    return list(scene.destinations).filter(({ target, x, y }) =>
+    return list(scene.destinations).map(unpackRoute).filter(({ target, x, y }) =>
       target !== scene.id && sceneIndex.get(target)?.image && Number.isFinite(x) && Number.isFinite(y) &&
       x >= 0 && y >= 0 && x < cols && y < rows);
   }
@@ -637,9 +645,18 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
         try {
           const data = sceneSprites[id];
           const lines = data.lines.map(([speaker, text, portrait, shop]) => ({ speaker, text, portrait, shop }));
-          const conversations = data.conversations.map(group => ({ ...group, lines: group.lines.map(index => lines[index]) }));
+          // Keep these field orders in sync with sprite_data.py.
+          const unpack = (row, fields) => Array.isArray(row)
+            ? Object.fromEntries(row.map((value, index) => [fields[index], value])) : row;
+          const conversations = data.conversations.map(row => {
+            const group = unpack(row, ['title', 'group', 'lines', 'periods', 'id']);
+            return { ...group, lines: group.lines.map(index => lines[index]) };
+          });
           const actor = row => ({ ...row, conversations: row.conversations.map(index => conversations[index]) });
-          sceneSprites[id] = { conversations, npcs: data.npcs.map(actor), objects: data.objects.map(actor) };
+          const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods'])));
+          const objects = data.objects.map(row =>
+            actor(unpack(row, ['event', 'x', 'y', 'name', 'rect', 'conversations', 'periods', 'offset', 'animation'])));
+          sceneSprites[id] = { conversations, npcs, objects };
           resolve();
         } catch (error) { reject(error); }
       };
