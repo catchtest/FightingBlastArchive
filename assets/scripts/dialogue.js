@@ -95,6 +95,12 @@
       grouped.get(group).push(entry);
     }
     const container = dialog.querySelector('.conversation-groups');
+    if (entries.some(entry => !entry.periods?.some(rule => rule.length) && !entry.title?.includes('選擇：'))) {
+      const note = document.createElement('p');
+      note.className = 'page-meta conversation-note';
+      note.textContent = '部分分支的觸發條件未標明。';
+      container.before(note);
+    }
     for (const [name, conversations] of grouped) {
       const section = document.createElement('details');
       section.className = 'conversation-group';
@@ -110,6 +116,12 @@
         button.className = 'conversation-choice';
         button.dataset.conversation = entry.id;
         button.textContent = entry.title || entry.lines[0].text;
+        const stock = entry.lines.find(line => line.shop)?.shop;
+        if (stock) {
+          const summary = document.createElement('small');
+          summary.textContent = `${stock.kind}・${stock.items.length} 項商品`;
+          button.append(summary);
+        }
         button.addEventListener('click', () => {
           dialog.addEventListener('close', () => window.showSchoolDialogue(entry.lines, sprite), { once: true });
           dialog.close();
@@ -146,12 +158,12 @@
     dialog.className = 'school-talk';
     dialog.setAttribute('aria-label', '人物對話');
     dialog.setAttribute('aria-describedby', 'school-talk-keys');
-    dialog.innerHTML = '<p class="visually-hidden" id="school-talk-keys">點選畫面繼續。左右方向鍵切換，按右鍵或 Esc 關閉。</p>' +
-      '<section class="school-shop" aria-label="購買列表" hidden></section>';
+    dialog.innerHTML = '<p class="visually-hidden" id="school-talk-keys"></p><section class="school-shop" hidden></section>';
     const talk = window.createSchoolTalk(dialog, sprite, forward);
     const { stage, button } = talk;
     button.autofocus = true;
     const shop = dialog.querySelector('.school-shop');
+    const keys = dialog.querySelector('#school-talk-keys');
     const items = new Map((window.ARCHIVE?.items || []).map(item => [item.name, item]));
     let selectedItem = 0;
     let stock = [];
@@ -160,8 +172,10 @@
     function itemImage(item, target) {
       const rect = window.SCHOOL_SPRITES?.images?.[item.image];
       target.replaceChildren();
-      if (rect) target.innerHTML = sprite(rect, item.name);
-      else if (/^assets\//.test(item.image || '')) {
+      if (rect) {
+        const scale = target.classList.contains('shop-detail-image') ? Math.min(1, 64 / rect[3], 50 / rect[4]) : 1;
+        target.innerHTML = sprite(rect, item.name, scale);
+      } else if (/^assets\//.test(item.image || '')) {
         const image = new Image();
         image.src = item.image;
         image.alt = item.name;
@@ -173,7 +187,9 @@
       selectedItem = Math.max(0, Math.min(stock.length - 1, selection));
       const { item } = stock[selectedItem];
       for (const [position, button] of [...shop.querySelectorAll('[data-stock]')].entries()) {
-        button.setAttribute('aria-pressed', String(position === selectedItem));
+        const selected = position === selectedItem;
+        button.setAttribute('aria-pressed', String(selected));
+        button.tabIndex = selected ? 0 : -1;
       }
       shop.querySelector('[data-item-name]').textContent = item.name;
       shop.querySelector('[data-item-description]').textContent = String(item.fields?.['說明'] || '').replace(/(\p{Script=Han})\n(?=\p{Script=Han})/gu, '$1').replace(/_/g, ' ');
@@ -187,11 +203,24 @@
       if (!stock.length) { forward(); return; }
       const title = vending ? '自動販賣機' : exchange ? '兌換商品' : '購買';
       shop.className = `school-shop ${vending ? 'school-shop--vending' : 'school-shop--store'}`;
-      shop.setAttribute('aria-label', `${title}・購買列表`);
-      shop.innerHTML = `${vending ? '<div class="vending-machine"><img class="vending-art" src="assets/images/shop-vending.webp" alt="原作自動販賣機介面"><div class="vending-stock"></div><div class="vending-preview" data-item-image></div></div>' :
-        '<section class="game-shop-panel game-shop-stock"><h2></h2><div class="game-shop-columns"><span>物品</span><span>價格</span></div><div class="game-shop-rows"></div></section>'}
-        <section class="game-shop-panel game-shop-detail"><h2 data-item-name></h2><div class="shop-detail-image" data-item-image></div><p data-item-description></p><button type="button" class="game-shop-leave">離開</button></section>`;
-      if (!vending) shop.querySelector('h2').textContent = title;
+      dialog.setAttribute('aria-label', title);
+      const preview = `<div class="game-shop-preview"><div class="shop-detail-image" data-item-image></div><h2 data-item-name></h2></div>
+        <p data-item-description></p>`;
+      const leave = '<button type="button" class="game-shop-leave">離開</button>';
+      shop.innerHTML = vending ? `
+        <div class="vending-machine"><img class="vending-art" src="assets/images/shop-vending.webp" alt="原作自動販賣機介面"><div class="vending-stock"></div><div class="vending-preview" data-item-image></div></div>
+        <section class="game-shop-panel vending-detail">${preview}${leave}</section>` : `
+        <section class="game-shop-panel">
+          <h2 class="game-shop-heading">${title}</h2>
+          <div class="game-shop-body">
+            <div class="game-shop-stock">
+              <div class="game-shop-columns"><span>商品</span><span>${exchange ? '所需點數' : '價格'}</span></div>
+              <div class="game-shop-rows"></div>
+            </div>
+            <section class="game-shop-detail">${preview}</section>
+          </div>
+          ${leave}
+        </section>`;
       const container = shop.querySelector(vending ? '.vending-stock' : '.game-shop-rows');
       for (const [position, { item, price }] of stock.entries()) {
         const button = document.createElement('button');
@@ -229,8 +258,10 @@
       stage.hidden = Boolean(line.shop);
       shop.hidden = !line.shop;
       dialog.classList.toggle('school-talk--shopping', Boolean(line.shop));
-      dialog.setAttribute('aria-label', line.shop ? '購買列表' : '人物對話');
+      keys.textContent = line.shop ? '上下方向鍵選擇商品，商店可用 Page Up 和 Page Down 翻頁。按離開、右鍵或 Esc 返回對話。' :
+        '點選畫面繼續。左右方向鍵切換，按右鍵或 Esc 關閉。';
       if (line.shop) { renderShop(line.shop); return; }
+      dialog.setAttribute('aria-label', '人物對話');
       talk.show(line, backwards);
       if (wasShopping) button.focus({ preventScroll: true });
     }
@@ -252,7 +283,7 @@
     }
 
     dialog.addEventListener('click', event => {
-      if (event.target.closest('.school-shop')) return;
+      if (lines[index].shop || event.target.closest('.school-shop')) return;
       if (event.button === 0) forward();
     });
     dialog.addEventListener('contextmenu', event => {
@@ -265,10 +296,18 @@
     });
     dialog.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (lines[index].shop && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      if (lines[index].shop) {
+        const direction = { ArrowUp: -1, ArrowDown: 1, PageUp: -1, PageDown: 1 }[event.key];
+        if (!direction) return;
+        const paged = event.key.startsWith('Page');
+        const list = shop.querySelector('.game-shop-rows');
+        if (paged && !list) return;
         event.preventDefault();
-        selectItem(selectedItem + (event.key === 'ArrowDown' ? 1 : -1));
-        shop.querySelectorAll('[data-stock]')[selectedItem]?.focus({ preventScroll: true });
+        const rows = shop.querySelectorAll('[data-stock]');
+        const step = paged ? Math.max(1, Math.floor(list.clientHeight / rows[selectedItem].offsetHeight)) : 1;
+        selectItem(selectedItem + direction * step);
+        rows[selectedItem].focus({ preventScroll: true });
+        rows[selectedItem].scrollIntoView({ block: 'nearest' });
         return;
       }
       if (event.key === 'ArrowRight') {

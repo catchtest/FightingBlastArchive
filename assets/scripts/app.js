@@ -39,11 +39,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const mapZoomModes = ['1', '2', '3', 'fit', 'window'];
   let mapZoom = '2';
   const mapPeriodKey = `school-map-period:${new URL(document.baseURI).pathname}`;
-  let mapPeriod = '';
+  let mapFlags = new Set();
   try {
     const saved = sessionStorage.getItem('school-map-zoom');
     if (mapZoomModes.includes(saved)) mapZoom = saved;
-    mapPeriod = sessionStorage.getItem(mapPeriodKey) || '';
+    const period = sessionStorage.getItem(mapPeriodKey) || '';
+    mapFlags = new Set(period.startsWith('[') ? list(JSON.parse(period)) : period.endsWith(':1') ? [period.slice(0, -2)] : []);
   } catch { /* Local files may not allow browser storage. */ }
 
   const scenes = list(archive.scenes);
@@ -676,50 +677,53 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return loaded;
   }
 
-  function matchesPeriod(row, period) {
-    if (!period) return true;
-    const [flag, enabled] = period.split(':');
-    return !list(row.periods).length || row.periods.some(rule => {
-      const test = list(rule).find(([name]) => name === flag);
-      return !test || test[1] === (enabled === '1');
-    });
+  function matchesPeriod(row, flags) {
+    return !list(row.periods).length || row.periods.some(rule => rule.every(([flag, enabled]) => flags.has(flag) === enabled));
   }
 
-  function periodConversations(rows, period) {
-    return list(rows).filter(row => matchesPeriod(row, period));
+  function periodConversations(rows, flags) {
+    return list(rows).filter(row => matchesPeriod(row, flags));
   }
 
-  function scenePeriodOptions(scene) {
+  function scenePeriods(scene) {
     const data = sceneSprites[scene.id] || {};
     const flags = new Set(list(scene.mapStates).map(row => row.period.split(':')[0]));
-    for (const row of [...list(data.npcs), ...list(data.objects), ...list(data.conversations)]) {
+    const actors = [...list(data.npcs), ...list(data.objects)];
+    const conversations = new Set(actors.flatMap(actor => actor.conversations));
+    for (const row of [...actors, ...conversations]) {
       for (const rule of list(row.periods)) for (const [flag] of list(rule)) flags.add(flag);
     }
-    for (const [flag] of encounterRules(scene)) flags.add(flag);
-    return Object.entries(mapPeriods()).filter(([flag]) => flags.has(flag))
-      .flatMap(([flag, labels]) => [{ value: `${flag}:0`, label: labels[1] }, { value: `${flag}:1`, label: labels[0] }]);
+    const periods = spriteData.periods || {};
+    const [half, full] = ['超自然門半開', '超自然門全開'];
+    const door = flags.has(half) && flags.has(full);
+    const fields = Object.entries(periods).filter(([flag]) => flags.has(flag) && !(door && [half, full].includes(flag)))
+      .map(([flag, [on, off]]) => ({ label: flag, flags: [flag], options: [['', off], [flag, on]] }));
+    if (door) fields.push({ label: '超自然門', flags: [half, full], options: [['', '超自然門未開'], [half, periods[half][0]], [full, periods[full][0]]] });
+    return fields;
   }
 
-  function mapPeriods() {
-    return { ...spriteData.periods, ...window.SCHOOL_ENCOUNTERS?.periods };
+  function periodSelect(field, index, flags) {
+    const current = field.flags.findLast(flag => flags.has(flag)) || '';
+    return `<select name="period-${index}" data-map-period>${field.options.map(([value, label]) =>
+      `<option value="${h(value)}"${value === current ? ' selected' : ''}>${h(label)}</option>`).join('')}</select>`;
   }
 
   function encounterRules(scene) {
     return list(window.SCHOOL_ENCOUNTERS?.scenes[scene.id]);
   }
 
-  function mapImage(scene, period) {
-    return list(scene.mapStates).find(row => row.period === period)?.image || scene.image;
+  function mapImage(scene, flags) {
+    const states = list(scene.mapStates);
+    return states.find(row => row.period.endsWith(':1') && flags.has(row.period.slice(0, -2)))?.image ||
+      states.find(row => row.period.endsWith(':0'))?.image || scene.image;
   }
 
-  function mapEncounters(scene, period) {
+  function mapEncounters(scene) {
     const rules = encounterRules(scene);
     if (!rules.some(([, , groups]) => groups.length)) return '';
-    const [selectedFlag, selectedState] = period.split(':');
-    const periods = mapPeriods();
+    const periods = { ...spriteData.periods, ...window.SCHOOL_ENCOUNTERS?.periods };
     const tiers = [];
     for (const [flag, rate, groups] of rules) {
-      if (flag === selectedFlag && selectedState === '0') continue;
       const label = flag === '無' ? (rules.length === 1 ? '一般情況' : '以上條件皆未成立') : periods[flag]?.[0] || flag;
       const previous = tiers.at(-1);
       if (previous?.rate === rate && previous.groups.join('\n') === groups.join('\n')) {
@@ -727,23 +731,24 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       } else {
         tiers.push({ labels: [label], rate, groups });
       }
-      if (flag === selectedFlag) tiers.at(-1).selected = true;
-      if (flag === '無' || flag === selectedFlag) break;
+      if (flag === '無') break;
     }
 
-    const firstGroup = tiers.find(tier => tier.selected && tier.groups.length) || tiers.find(tier => tier.groups.length);
-    return `<section class="map-encounters" id="map-encounters" tabindex="-1" aria-labelledby="map-encounters-title">
-      <h2 id="map-encounters-title">小怪組合</h2>
-      ${tiers.length > 1 ? '<p class="page-meta">符合多個條件時，遊戲採用最上方符合的設定。</p>' : ''}
+    const onlyGroup = tiers.filter(tier => tier.groups.length).length === 1;
+    return `<dialog class="map-encounters" id="map-encounters" aria-labelledby="map-encounters-title">
+      <header><h2 id="map-encounters-title">隨機遇敵</h2>
+        <form method="dialog"><button type="submit" class="button" aria-label="關閉" autofocus>×</button></form></header>
+      <div class="encounter-content">
+      ${tiers.length > 1 ? '<p class="page-meta">依原作判定順序排列。符合多項條件時，採用最上方符合的一項。</p>' : ''}
       ${tiers.map(tier => {
         const labels = h(tier.labels.join('、'));
         if (!tier.groups.length) return `<p class="encounter-none">${labels} <span class="page-meta">無隨機遇敵</span></p>`;
-        return `<details class="encounter-tier"${tier === firstGroup ? ' open' : ''}>
+        return `<details class="encounter-tier"${onlyGroup ? ' open' : ''}>
           <summary><strong>${labels}</strong><span class="page-meta">出現率 ${h(tier.rate)}・${tier.groups.length} 組</span></summary>
           <ul class="encounter-formations">${tier.groups.map(encounterFormation).join('')}</ul>
         </details>`;
-      }).join('') || '<p class="encounter-none">這個時期沒有隨機遇敵。</p>'}
-    </section>`;
+      }).join('')}</div>
+    </dialog>`;
   }
 
   function encounterFormation(name) {
@@ -755,25 +760,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       }).join('')}</tr>`).join('')}</tbody></table></li>`;
   }
 
-  function mapDialogueList(conversations) {
-    if (!conversations.length) return '';
-    const groups = new Map();
-    for (const entry of conversations) {
-      const rows = groups.get(entry.group) || [];
-      rows.push(entry);
-      groups.set(entry.group, rows);
-    }
-    return `<section class="map-dialogues" id="map-dialogues"><h2>對話列表 <small>${conversations.length} 段</small></h2>
-      ${[...groups].map(([title, rows]) => `<section class="map-dialogue-group"><h3>${h(title)}</h3><ul>${rows.map(row =>
-        `<li><button type="button" data-map-dialogue="${h(row.id)}">${h(row.title)}</button></li>`).join('')}</ul></section>`).join('')}</section>`;
-  }
-
-  function sceneSpriteNpcs(scene, period) {
+  function sceneSpriteNpcs(scene, flags) {
     const [cols, rows] = list(scene.grid);
     return list(sceneSprites[scene.id]?.npcs).filter(npc =>
       Number.isInteger(npc.x) && Number.isInteger(npc.y) && npc.x >= 0 && npc.y >= 0 &&
-      npc.x < cols && npc.y < rows && sheetFor(npc.rect) && matchesPeriod(npc, period))
-      .map(npc => ({ ...npc, conversations: periodConversations(npc.conversations, period) }));
+      npc.x < cols && npc.y < rows && sheetFor(npc.rect) && matchesPeriod(npc, flags))
+      .map(npc => ({ ...npc, conversations: periodConversations(npc.conversations, flags) }));
   }
 
   function mapNpcs(npcs) {
@@ -798,21 +790,21 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const depth = window.schoolMapActorDepth(scene, npc, npc.y * tileHeight);
     const style = `left:calc(${x}px * var(--atlas-zoom, 2));top:calc(${y}px * var(--atlas-zoom, 2));z-index:${depth}`;
     const image = sprite(npc.rect, '', 1, true);
-    return list(npc.conversations).length ? `<button class="atlas-npc" type="button" data-npc="${index}" style="${style}"
+    return list(npc.conversations).length ? `<button class="atlas-npc" type="button" data-npc="${index}" aria-haspopup="dialog" style="${style}"
         aria-label="${h(`與${npc.name}對話`)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></button>` :
       `<span class="atlas-npc atlas-npc-static" style="${style}" role="img" aria-label="${h(npc.name)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></span>`;
   }
 
-  function sceneObjects(scene, period) {
+  function sceneObjects(scene, flags) {
     const pickups = new Map(list(scene.pickups).map(row => [row.event, row]));
     const [cols, rows] = list(scene.grid);
     return list(sceneSprites[scene.id]?.objects).filter(row => Number.isInteger(row.x) && Number.isInteger(row.y) &&
-      row.x >= 0 && row.y >= 0 && row.x < cols && row.y < rows && matchesPeriod(row, period)).map(row => {
+      row.x >= 0 && row.y >= 0 && row.x < cols && row.y < rows && matchesPeriod(row, flags)).map(row => {
         const pickup = pickups.get(row.event);
         return { ...row, ...pickup, position: [row.x, row.y],
-          conversations: periodConversations(row.conversations, period),
+          conversations: periodConversations(row.conversations, flags),
           records: list(pickup?.items).map(id => itemIndex.get(String(id))).filter(Boolean) };
-      });
+      }).filter(row => row.rect || row.animation || row.conversations.length || row.records.length);
   }
 
   function pickupMarker(scene, pickup, index, tileWidth, tileHeight) {
@@ -821,7 +813,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const original = sheetFor(pickup.rect);
     const animation = local(pickup.animation?.image) ? pickup.animation : null;
     const art = animation ? img(animation.image, '', `style="width:calc(${animation.width}px * var(--atlas-zoom));height:calc(${animation.height}px * var(--atlas-zoom))"`, false) : original ? sprite(pickup.rect, '', 1, true) : '';
-    const label = pickup.records.length > 1 && pickup.name.includes('、') ? `${first.name}等 ${pickup.records.length} 項` : pickup.name;
+    const vending = pickup.conversations.some(entry => entry.lines.some(line => line.shop?.kind === '販賣機'));
+    const label = pickup.records.length > 1 && pickup.name.includes('、') ? `${first.name}等 ${pickup.records.length} 項` :
+      vending ? '自動販賣機' : pickup.name;
     const interactive = list(pickup.conversations).length > 0;
     const placed = (original || animation) && list(pickup.offset).length === 2;
     const left = placed ? x * tileWidth + pickup.offset[0] : art ? (x + .5) * tileWidth : x * tileWidth;
@@ -830,8 +824,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const size = art ? '' : `width:calc(${tileWidth}px * var(--atlas-zoom));height:calc(${tileHeight}px * var(--atlas-zoom))`;
     const style = `left:calc(${left}px * var(--atlas-zoom));top:calc(${top}px * var(--atlas-zoom));z-index:${depth};${size}`;
     return `<${interactive ? `button type="button" data-pickup="${index}" aria-haspopup="dialog"` : 'span role="img"'} class="atlas-pickup${interactive ? '' : ' atlas-object-static'}${placed ? ' atlas-object-original' : ''}${animation ? ' atlas-object-animated' : ''}${art ? '' : ' atlas-object-trigger'}"
-      aria-label="${h(interactive ? pickup.name === '相關對話' ? '查看相關對話' : `查看${pickup.name}的相關對話` : pickup.name)}" style="${style}">
-      ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}${art || pickup.container || pickup.records.length ? `<span class="atlas-pickup-label">${h(label)}</span>` : ''}</${interactive ? 'button' : 'span'}>`;
+      aria-label="${h(interactive ? label === '相關對話' ? '調查此處' : `查看${label}` : label)}" style="${style}">
+      ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}${art || pickup.container || pickup.records.length || vending ? `<span class="atlas-pickup-label">${h(label)}</span>` : ''}</${interactive ? 'button' : 'span'}>`;
   }
 
   function bindPickups(pickups) {
@@ -975,9 +969,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(type, stopDragging);
   }
 
-  function bindDialogues(conversations, npcs, sceneName) {
+  function bindDialogues(npcs) {
     const show = (entries, label) => window.showSchoolConversations?.(entries, label, sprite);
-    main.querySelector('[data-conversations]')?.addEventListener('click', () => show(conversations, sceneName));
     for (const button of main.querySelectorAll('[data-npc]')) {
       button.addEventListener('click', () => {
         const npc = npcs[Number(button.dataset.npc)];
@@ -986,72 +979,99 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     }
   }
 
-  function atlasDetail(scene, period = mapPeriod) {
+  function bindMapDialog(trigger, dialog) {
+    trigger.addEventListener('click', () => dialog.showModal());
+    dialog.addEventListener('close', () => {
+      if (trigger.isConnected && !dialog.open) trigger.focus({ preventScroll: true });
+    });
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+    });
+  }
+
+  function bindMapPeriods(scene, periods) {
+    if (!periods.length) return;
+    const settings = main.querySelector('#atlas-periods');
+    const trigger = main.querySelector(settings ? '[data-map-settings]' : '[data-map-period]');
+    const selects = [...main.querySelectorAll('[data-map-period]')];
+    async function changePeriod() {
+      const next = new Set(mapFlags);
+      for (const [index, field] of periods.entries()) {
+        for (const flag of field.flags) next.delete(flag);
+        if (selects[index].value) next.add(selects[index].value);
+      }
+      mapFlags = next;
+      try { sessionStorage.setItem(mapPeriodKey, JSON.stringify([...next])); } catch { /* Optional preference storage. */ }
+      const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
+      await preloadMap(mapImage(scene, next));
+      if (!trigger.isConnected || next !== mapFlags) return;
+      atlasDetail(scene);
+      if (mapZoom !== 'window') {
+        const view = main.querySelector('.atlas-viewport');
+        if (view) view.scrollLeft = scroll.left;
+        window.scrollTo({ top: scroll.top, behavior: 'instant' });
+      }
+      main.querySelector(settings ? '[data-map-settings]' : '[data-map-period]')?.focus({ preventScroll: true });
+    }
+    if (settings) {
+      bindMapDialog(trigger, settings);
+      const form = settings.querySelector('[data-map-settings-form]');
+      trigger.addEventListener('click', () => form.reset());
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        settings.close();
+        changePeriod();
+      });
+    } else trigger.addEventListener('change', changePeriod);
+  }
+
+  function atlasDetail(scene) {
     atlasResizeObserver?.disconnect();
-    const periodOptions = scenePeriodOptions(scene);
-    if (!periodOptions.some(option => option.value === period)) period = '';
+    const periods = scenePeriods(scene);
     main.classList.add('content--atlas');
     const routes = mapRoutes(scene);
-    const conversations = periodConversations(sceneSprites[scene.id]?.conversations, period).filter(entry => list(entry.lines).length);
-    const sceneNpcs = sceneSpriteNpcs(scene, period);
-    const npcs = mapNpcs(sceneNpcs);
-    const pickups = sceneObjects(scene, period);
-    const background = mapImage(scene, period);
+    const npcs = mapNpcs(sceneSpriteNpcs(scene, mapFlags));
+    const pickups = sceneObjects(scene, mapFlags);
+    const background = mapImage(scene, mapFlags);
     const graphic = atlasGraphic({ ...scene, image: background }, routes, npcs, pickups);
-    const encounters = mapEncounters(scene, period);
-    main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}" data-period="${h(period)}">
+    const encounters = mapEncounters(scene);
+    main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}">
       <header class="atlas-heading">
         <h1 class="map-scene-title">${h(titleOf(scene))}</h1>
         <div class="atlas-controls">
           ${mapPicker(scene)}
-          <label class="atlas-period"><span class="atlas-control-label">時期</span><select data-map-period><option value="">全部時期</option>${periodOptions.map(option =>
-            `<option value="${h(option.value)}"${period === option.value ? ' selected' : ''}>${h(option.label)}</option>`).join('')}</select></label>
+          ${periods.length === 1 ? `<label class="atlas-period"><span class="atlas-control-label">場景狀態</span>${periodSelect(periods[0], 0, mapFlags)}</label>` : ''}
+          ${periods.length > 1 ? '<button type="button" class="button" data-map-settings aria-haspopup="dialog" aria-controls="atlas-periods">場景狀態</button>' : ''}
           ${graphic ? `<label class="atlas-zoom"><span class="atlas-control-label">縮放</span>
             <select data-map-zoom>
               ${[['1', '1×'], ['2', '2×'], ['3', '3×'], ['fit', '適合寬度'], ['window', '適合視窗']].map(([value, label]) =>
                 `<option value="${value}"${mapZoom === value ? ' selected' : ''}>${label}</option>`).join('')}
             </select>
           </label>` : ''}
-          ${conversations.length ? '<button type="button" class="button" data-conversations aria-haspopup="dialog">對話列表</button>' : ''}
-          ${encounters ? '<button type="button" class="button" data-map-encounters>小怪組合</button>' : ''}
+          ${encounters ? '<button type="button" class="button" data-map-encounters aria-haspopup="dialog" aria-controls="map-encounters">隨機遇敵</button>' : ''}
         </div>
       </header>
       ${graphic ? graphic.html : notice('這個場景沒有地圖畫面。')}
       ${encounters}
-      ${mapDialogueList(conversations)}
+      ${periods.length > 1 ? `<dialog class="atlas-destinations atlas-periods" id="atlas-periods" aria-labelledby="atlas-periods-title">
+        <form method="dialog"><h2 id="atlas-periods-title">場景狀態</h2><button type="submit" class="button" aria-label="關閉">×</button></form>
+        <form data-map-settings-form>${periods.map((field, index) =>
+          `<label>${h(field.label)}${periodSelect(field, index, mapFlags)}</label>`).join('')}
+          <button type="submit" class="button">套用</button>
+        </form></dialog>` : ''}
       ${routes.some(route => routeChoices(route).length > 1) ? `<dialog class="atlas-destinations" id="atlas-destinations" aria-labelledby="atlas-destination-title">
         <form method="dialog"><h2 id="atlas-destination-title">選擇前往地點</h2><button type="submit" class="button" aria-label="關閉">×</button></form>
         <div class="atlas-links"></div></dialog>` : ''}
     </article>`;
     const picker = main.querySelector('[data-map-picker]');
-    const periodPicker = main.querySelector('[data-map-period]');
-    periodPicker.addEventListener('change', async () => {
-      const next = mapPeriod = periodPicker.value;
-      try { sessionStorage.setItem(mapPeriodKey, next); } catch { /* Optional preference storage. */ }
-      const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
-      await preloadMap(mapImage(scene, next));
-      if (!periodPicker.isConnected || next !== mapPeriod) return;
-      atlasDetail(scene, next);
-      if (mapZoom !== 'window') {
-        const view = main.querySelector('.atlas-viewport');
-        if (view) view.scrollLeft = scroll.left;
-        window.scrollTo({ top: scroll.top, behavior: 'instant' });
-      }
-      main.querySelector('[data-map-period]').focus({ preventScroll: true });
-    });
+    bindMapPeriods(scene, periods);
     picker.addEventListener('change', () => {
       if (picker.value) navigateArchive(href('maps', picker.value));
     });
-    main.querySelector('[data-map-encounters]')?.addEventListener('click', () => {
-      const section = main.querySelector('#map-encounters');
-      section.scrollIntoView();
-      section.focus({ preventScroll: true });
-    });
-    bindDialogues(conversations, npcs, titleOf(scene));
-    for (const button of main.querySelectorAll('[data-map-dialogue]')) button.addEventListener('click', () => {
-      const entry = conversations.find(row => row.id === button.dataset.mapDialogue);
-      if (entry) window.showSchoolDialogue?.(entry.lines, sprite);
-    });
+    if (encounters) bindMapDialog(main.querySelector('[data-map-encounters]'), main.querySelector('#map-encounters'));
+    bindDialogues(npcs);
     bindPickups(pickups);
     bindRouteChoices(routes);
     if (graphic) bindAtlas(scene, graphic, routes);
@@ -1101,9 +1121,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
       try {
-        const sceneReady = loadSceneSprites(scene.id);
-        if (mapPeriod) await sceneReady;
-        await Promise.all([preloadMap(mapImage(scene, mapPeriod)), sceneReady, window.loadSchoolForegrounds(scene.id, loadScript)]);
+        const sceneReady = Promise.resolve(loadSceneSprites(scene.id)).then(() => preloadMap(mapImage(scene, mapFlags)));
+        await Promise.all([sceneReady, window.loadSchoolForegrounds(scene.id, loadScript)]);
       } catch {
         return false;
       }
