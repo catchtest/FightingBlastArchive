@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/145"] = {"actions":[{"image":"assets/images/combat-preview/skill-145-52.webp","label":"身體撞擊","group":"招式","background":"assets/images/combat-preview/back-bk200.webp","scene":"CLUB3F","position":[8,19]}],"genderAffinity":{"無":100,"男":100,"女":100}};

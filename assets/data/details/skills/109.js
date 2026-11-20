@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/109"] = {"actions":[{"image":"assets/images/combat-preview/skill-109-09.webp","label":"爆炎殺","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL12F","encounter":"洗腦發動1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

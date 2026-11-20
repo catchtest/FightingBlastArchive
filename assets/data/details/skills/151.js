@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/151"] = {"actions":[{"image":"assets/images/combat-preview/skill-151-55.webp","label":"吸血攻擊","group":"招式","background":"assets/images/combat-preview/back-bk020.webp","scene":"CLUB1FN","position":[20,13]}],"genderAffinity":{"無":100,"男":80,"女":120}};

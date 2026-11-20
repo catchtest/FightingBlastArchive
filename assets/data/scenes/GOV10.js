@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["GOV10"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[14,15,0,[[14,15],[15,15]],[0],["GOV1F","行政大樓1F",[26,13],0]]],"pickups":[],"mapStates":[]}};

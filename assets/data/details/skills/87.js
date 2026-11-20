@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/87"] = {"actions":[{"image":"assets/images/combat-preview/skill-087-04.webp","label":"BloodInhaust","group":"招式","background":"assets/images/combat-preview/back-bk390.webp","scene":"OSCH0A","encounter":"鐘塔1"}],"genderAffinity":{"無":100,"男":130,"女":90}};

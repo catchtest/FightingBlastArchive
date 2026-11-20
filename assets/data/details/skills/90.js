@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/90"] = {"actions":[{"image":"assets/images/combat-preview/skill-090-02.webp","label":"集體狀況回復","group":"招式","background":"assets/images/combat-preview/back-bk390.webp","scene":"OSCH0A","encounter":"救人1","level":22}],"genderAffinity":{"無":100,"男":100,"女":100}};

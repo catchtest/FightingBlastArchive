@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/6"] = {"actions":[{"image":"assets/images/combat-preview/skill-006-66.webp","label":"潛發勁","group":"招式","background":"assets/images/combat-preview/back-bk390.webp","scene":"BEAK","encounter":"親衛隊2"}],"genderAffinity":{"無":100,"男":100,"女":100}};

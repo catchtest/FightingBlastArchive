@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["SPI4"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[19,9,0,[[19,9],[19,10]],[0],["SPI_1B","研究基地B區",[5,22],0]],[4,14,0,[[4,14],[4,15]],[1],["SPI_B","研究基地B區",[35,13],0]]],"pickups":[],"mapStates":[]}};

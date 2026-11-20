@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/32"] = {"actions":[{"image":"assets/images/combat-preview/skill-032-26.webp","label":"人間有愛","group":"招式","background":"assets/images/combat-preview/back-bk240.webp","scene":"MDORM33","encounter":"異珍堂2"}],"genderAffinity":{"無":100,"男":100,"女":100}};

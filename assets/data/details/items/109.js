@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["items/109"] = {"actions":[{"image":"assets/images/combat-preview/item-090.webp","label":"牛肉飯","group":"道具","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55]}],"genderAffinity":{"無":80,"男":150,"女":100}};

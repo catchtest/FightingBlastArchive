@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/162"] = {"actions":[{"image":"assets/images/combat-preview/skill-162-59.webp","label":"速度速升","group":"招式","background":"assets/images/combat-preview/back-bk200.webp","scene":"CLUB3F","position":[8,19]}],"genderAffinity":{"無":100,"男":100,"女":100}};

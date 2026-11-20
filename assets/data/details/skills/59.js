@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/59"] = {"actions":[{"image":"assets/images/combat-preview/skill-059-38.webp","label":"分身百光斬","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI10","position":[15,8]}],"genderAffinity":{"無":100,"男":100,"女":100}};

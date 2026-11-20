@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["items/126"] = {"actions":[{"image":"assets/images/combat-preview/item-126.webp","label":"玉米濃湯","group":"道具","background":"assets/images/combat-preview/back-bk260.webp","scene":"WDORM2F","encounter":"女子寮1"}],"genderAffinity":{"無":80,"男":100,"女":100}};

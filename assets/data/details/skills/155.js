@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/155"] = {"actions":[{"image":"assets/images/combat-preview/skill-154-67.webp","label":"茄落(降精神力)","group":"招式","background":"assets/images/combat-preview/back-bk140.webp","scene":"AIRP3","position":[20,5]}],"genderAffinity":{"無":100,"男":100,"女":100}};

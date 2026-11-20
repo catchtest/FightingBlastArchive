@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/34"] = {"actions":[{"image":"assets/images/combat-preview/skill-034-01.webp","label":"管家阿福","group":"招式","background":"assets/images/combat-preview/back-bk230.webp","scene":"N_SHOP","encounter":"小混混2"}],"genderAffinity":{"無":100,"男":100,"女":100}};

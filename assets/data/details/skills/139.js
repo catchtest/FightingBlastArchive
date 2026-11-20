@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/139"] = {"actions":[{"image":"assets/images/combat-preview/skill-139-50.webp","label":"圓月斬","group":"招式","background":"assets/images/combat-preview/back-bk050.webp","scene":"BELL2","position":[17,17]}],"genderAffinity":{"無":100,"男":100,"女":100}};

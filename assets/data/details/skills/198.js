@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/198"] = {"actions":[{"image":"assets/images/combat-preview/skill-198-01.webp","label":"白氏坦克","group":"招式","background":"assets/images/combat-preview/back-bk030.webp","scene":"GOV1","position":[13,8]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/83"] = {"actions":[{"image":"assets/images/combat-preview/skill-083-01.webp","label":"奧義-超日輪斬","group":"招式","background":"assets/images/combat-preview/back-bk290.webp","scene":"WILD1","encounter":"熱帶雨林1","level":34}],"genderAffinity":{"無":100,"男":100,"女":100}};

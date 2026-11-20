@@ -1,1 +1,1 @@
-window.SCHOOL_SCENES["BEAKR"] = {"lines":[],"conversations":[],"npcs":[],"objects":[[1,11,6,"學生會館2",[1,2834,535,50,41],[],[[]],[0,-21]]]};
+window.SCHOOL_SCENES["BEAKR"] = {"lines":[],"conversations":[],"npcs":[],"objects":[[1,11,6,"學生會館2",[1,2834,535,50,41],[],[[]],[0,-21]]],"layout":{"destinations":[[19,8,0,[[19,7],[19,8],[19,9],[19,10]],[0],["BEAK3","別墅大廳",[2,6],0]],[11,6,0,[[11,6],[12,6]],[1],["BEAK1","千香寢室",[11,16],0]]],"pickups":[],"mapStates":[]}};

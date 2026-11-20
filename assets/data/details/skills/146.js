@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/146"] = {"actions":[{"image":"assets/images/combat-preview/skill-146-53.webp","label":"馬力全開","group":"招式","background":"assets/images/combat-preview/back-bk080.webp","scene":"PERI2","position":[10,28]}],"genderAffinity":{"無":100,"男":100,"女":100}};

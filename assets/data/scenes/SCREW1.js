@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["SCREW1"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[8,6,0,[[8,6]],[0],["SCREW2","螺旋塔",[9,6],0],[null,["SCREW3","螺旋塔",[17,7],0]]],[8,12,0,[[8,12]],[1],["SCREW2","螺旋塔",[7,12],0]]],"pickups":[],"mapStates":[]}};

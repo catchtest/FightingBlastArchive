@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["items/104"] = {"actions":[{"image":"assets/images/combat-preview/item-099.webp","label":"蘋果派","group":"道具","background":"assets/images/combat-preview/back-bk260.webp","scene":"WDORM2F","encounter":"女子寮1"}],"genderAffinity":{"無":80,"男":80,"女":150}};

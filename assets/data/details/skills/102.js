@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/102"] = {"actions":[{"image":"assets/images/combat-preview/skill-102-01.webp","label":"奧義-真氣合彈","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"拷問室1","level":27}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/44"] = {"actions":[{"image":"assets/images/combat-preview/skill-044-70.webp","label":"火焰挑戰者","group":"招式","background":"assets/images/combat-preview/back-bk340.webp","scene":"MOU21","encounter":"強化人間3"}],"genderAffinity":{"無":100,"男":100,"女":200}};

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/125"] = {"actions":[{"image":"assets/images/combat-preview/skill-125-30.webp","label":"聖光擊落","group":"招式","background":"assets/images/combat-preview/back-bk320.webp","scene":"SCREW1","encounter":"螺旋塔1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

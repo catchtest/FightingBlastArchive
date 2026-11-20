@@ -104,7 +104,7 @@
   async function loadReader() {
     if (!reader) {
       await Promise.all(scriptList(document, 'reader-scripts').map(loadScript));
-      reader ??= window.createArchiveReader({ main, href, navigateArchive });
+      reader ??= window.createArchiveReader({ main, href, navigateArchive, loadScript });
     }
     return reader;
   }

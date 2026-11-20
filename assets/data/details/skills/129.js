@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/129"] = {"actions":[{"image":"assets/images/combat-preview/skill-129-31.webp","label":"渦輪葉殺","group":"招式","background":"assets/images/combat-preview/back-bk280.webp","scene":"TREE","position":[10,12]}],"genderAffinity":{"無":100,"男":100,"女":100}};

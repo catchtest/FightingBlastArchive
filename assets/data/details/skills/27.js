@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/27"] = {"actions":[{"image":"assets/images/combat-preview/skill-027-63.webp","label":"連拐擊","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI8","encounter":"研究基地1"}],"genderAffinity":{"無":100,"男":120,"女":100}};

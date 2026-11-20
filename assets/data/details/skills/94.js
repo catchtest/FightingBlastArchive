@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/94"] = {"actions":[{"image":"assets/images/combat-preview/skill-094-04.webp","label":"Bless","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"拷問室1","level":26}],"genderAffinity":{"無":100,"男":100,"女":100}};

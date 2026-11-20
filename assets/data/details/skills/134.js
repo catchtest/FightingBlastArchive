@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/134"] = {"actions":[{"image":"assets/images/combat-preview/skill-134-43.webp","label":"DANGER2","group":"招式","background":"assets/images/combat-preview/back-bk230.webp","scene":"N_SHOP","encounter":"小混混1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

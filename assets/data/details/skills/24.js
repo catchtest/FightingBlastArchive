@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/24"] = {"actions":[{"image":"assets/images/combat-preview/skill-024-58.webp","label":"天罰","group":"招式","background":"assets/images/combat-preview/back-bk090.webp","scene":"SCREW5","position":[14,19]}],"genderAffinity":{"無":100,"男":100,"女":100}};

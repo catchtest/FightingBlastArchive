@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/105"] = {"actions":[{"image":"assets/images/combat-preview/skill-105-41.webp","label":"武神流-明王爆","group":"招式","background":"assets/images/combat-preview/back-bk141.webp","scene":"AIRP1","position":[85,15]}],"genderAffinity":{"無":100,"男":100,"女":100}};

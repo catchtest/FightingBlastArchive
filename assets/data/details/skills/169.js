@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/169"] = {"actions":[{"image":"assets/images/combat-preview/skill-169-demo.webp","label":"強化精神","group":"招式","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55],"example":true}],"genderAffinity":{"無":100,"男":100,"女":100}};

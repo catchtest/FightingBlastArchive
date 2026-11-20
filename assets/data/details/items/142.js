@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["items/142"] = {"actions":[{"image":"assets/images/combat-preview/item-142.webp","label":"機能飲料γ","group":"道具","background":"assets/images/combat-preview/back-bk270.webp","scene":"JUNG5","encounter":"樹海1"}],"genderAffinity":{"無":80,"男":100,"女":100}};

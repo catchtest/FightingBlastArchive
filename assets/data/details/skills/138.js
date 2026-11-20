@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/138"] = {"actions":[{"image":"assets/images/combat-preview/skill-138-49.webp","label":"愛的一擊","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","position":[74,24]}],"genderAffinity":{"無":100,"男":100,"女":100}};

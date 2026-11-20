@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/159"] = {"actions":[{"image":"assets/images/combat-preview/skill-022-58.webp","label":"閉月羞花擊","group":"招式","background":"assets/images/combat-preview/back-bk090.webp","scene":"SCREW5","position":[14,19],"example":true}],"genderAffinity":{"無":100,"男":100,"女":200}};

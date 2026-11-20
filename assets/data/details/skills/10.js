@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/10"] = {"actions":[{"image":"assets/images/combat-preview/skill-010-demo.webp","label":"旋風拳","group":"招式","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55],"example":true}],"genderAffinity":{"無":100,"男":100,"女":100}};

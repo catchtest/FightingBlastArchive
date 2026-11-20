@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/93"] = {"actions":[{"image":"assets/images/combat-preview/skill-093-04.webp","label":"Barrier","group":"招式","background":"assets/images/combat-preview/back-bk080.webp","scene":"PERI2","position":[10,28],"level":23}],"genderAffinity":{"無":100,"男":100,"女":100}};

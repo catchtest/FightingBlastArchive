@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/199"] = {"actions":[{"image":"assets/images/combat-preview/skill-199-05.webp","label":"誘惑","group":"招式","background":"assets/images/combat-preview/back-bk390.webp","scene":"OSCH0A","encounter":"焚化爐1","level":28}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/64"] = {"actions":[{"image":"assets/images/combat-preview/skill-064-03.webp","label":"迫擊砲","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"拷問室1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

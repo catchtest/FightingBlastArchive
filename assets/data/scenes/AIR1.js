@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["AIR1"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[4,18,0,[[4,16],[4,17],[4,18],[4,19],[4,20],[4,21]],[0],["AIRP2","機場",[21,24],0]]],"pickups":[],"mapStates":[]}};

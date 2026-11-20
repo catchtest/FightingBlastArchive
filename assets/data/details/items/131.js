@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["items/131"] = {"actions":[{"image":"assets/images/combat-preview/item-125.webp","label":"神酒SOMA","group":"道具","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55]}],"genderAffinity":{"無":100,"男":100,"女":100}};

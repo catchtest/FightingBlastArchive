@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/192"] = {"actions":[{"image":"assets/images/combat-preview/skill-192-19.webp","label":"霧氣速度2","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"救人1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

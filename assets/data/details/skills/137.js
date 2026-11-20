@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/137"] = {"actions":[{"image":"assets/images/combat-preview/skill-137-48.webp","label":"加油!加油!加油!","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","position":[74,24]}],"genderAffinity":{"無":100,"男":100,"女":100}};

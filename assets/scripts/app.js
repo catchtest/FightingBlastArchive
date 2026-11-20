@@ -1,6 +1,6 @@
 'use strict';
 
-window.createArchiveReader = function ({ main, href, navigateArchive }) {
+window.createArchiveReader = function ({ main, href, navigateArchive, loadScript }) {
 
   const archive = window.ARCHIVE;
   const spriteData = window.SCHOOL_SPRITES || {};
@@ -51,7 +51,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   const enemies = list(archive.enemies);
   const items = list(archive.items);
   const skills = list(archive.skills);
-  const actors = collection([...enemies, ...list(archive.combatRecords)]);
+  const combatRecords = list(archive.combatRecords);
+  const actors = collection([...enemies, ...combatRecords]);
   const sceneIndex = collection(scenes);
   const personIndex = collection(people);
   const enemyIndex = collection(enemies);
@@ -92,6 +93,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     skills: [...skills].sort(compareSkills),
     gallery: people.filter(person => portraitImages(person).length) };
   const indexes = { maps: sceneIndex, characters: personIndex, enemies: enemyIndex, items: itemIndex, skills: skillIndex };
+  const detailIds = Object.fromEntries(Object.entries(archive.detailIds || {}).map(([section, ids]) => [section, new Set(ids)]));
+  const layoutIds = new Set(archive.layoutIds || []);
   const campus = sceneIndex.get(String(archive.featured?.scene)) || scenes.find(scene => scene.image);
 
   function heading(title, additional = '') {
@@ -656,6 +659,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
           const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods'])));
           const objects = data.objects.map(row =>
             actor(unpack(row, ['event', 'x', 'y', 'name', 'rect', 'conversations', 'periods', 'offset', 'animation'])));
+          if (layoutIds.has(id) && !data.layout) throw new Error(`Missing scene layout: ${id}`);
+          if (data.layout) Object.assign(sceneIndex.get(id), data.layout);
           sceneSprites[id] = { conversations, npcs, objects };
           resolve();
         } catch (error) { reject(error); }
@@ -1032,18 +1037,54 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     return null;
   }
 
+  async function loadDetail(section, id, record) {
+    const key = String(id);
+    if (!record || !detailIds[section]?.has(key)) return;
+    const name = `${section}/${key}`;
+    const records = window.SCHOOL_DETAILS ??= Object.create(null);
+    await loadScript(`assets/data/details/${section}/${encodeURIComponent(key)}.js`);
+    if (!records[name]) throw new Error(`Missing archive detail: ${name}`);
+    Object.assign(record, records[name]);
+  }
+
+  let itemSourcesLoaded = false;
+  async function loadItemSources() {
+    if (itemSourcesLoaded) return;
+    await loadScript('assets/data/details/item-sources.js');
+    if (itemSourcesLoaded) return;
+    if (!window.SCHOOL_ITEM_SOURCES) throw new Error('Missing item sources');
+    for (const [id, sources] of Object.entries(window.SCHOOL_ITEM_SOURCES)) {
+      const item = itemIndex.get(id);
+      if (item) item.sources = sources;
+    }
+    itemSourcesLoaded = true;
+  }
+
   async function prepare(category, id) {
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
-      const nextMap = new Image();
-      const image = mapImage(scene, mapPeriod);
-      let imageReady;
-      if (local(image)) {
-        nextMap.src = image;
-        imageReady = nextMap.decode().catch(() => {});
+      try {
+        const sceneReady = loadSceneSprites(scene.id);
+        if (mapPeriod) await sceneReady;
+        const image = mapImage(scene, mapPeriod);
+        const nextMap = new Image();
+        if (local(image)) nextMap.src = image;
+        await Promise.all([local(image) && nextMap.decode().catch(() => {}), sceneReady]);
+      } catch {
+        return false;
       }
-      try { await Promise.all([imageReady, loadSceneSprites(scene.id)]); } catch { return false; }
+      return;
     }
+    const record = indexes[category]?.get(String(id));
+    if (!record || !archive.detailIds) return;
+    const pending = [loadDetail(category, id, record)];
+    if (category === 'items' || category === 'characters') pending.push(loadItemSources());
+    if (category === 'characters') {
+      const battle = record.combat ?? record.enemy;
+      const battleSection = combatRecords.some(actor => String(actor.id) === String(battle)) ? 'combat' : 'enemies';
+      pending.push(loadDetail(battleSection, battle, actors.get(String(battle))));
+    }
+    await Promise.all(pending);
   }
 
   function mount(category, id, prepared) {

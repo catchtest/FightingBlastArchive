@@ -1,0 +1,1 @@
+window.SCHOOL_SCENES["WDORM4F"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[7,11,0,[[7,11],[8,11]],[0],["WDORM2F","女生宿舍2F",[27,9],1]],[4,11,0,[[4,11],[5,11]],[1],["OSCH2A","女生宿舍前",[42,24],0]]],"pickups":[],"mapStates":[]}};

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["items/29"] = {"actions":[{"image":"assets/images/combat-preview/item-029.webp","label":"賢者之石","group":"道具","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55]}],"affinities":{"打擊":100,"斬擊":100,"亂舞":100,"突進":100,"能量":100,"出血":100,"麻痺":100,"震驚":100,"混亂":100,"輔助":100},"genderAffinity":{"無":100,"男":100,"女":100}};

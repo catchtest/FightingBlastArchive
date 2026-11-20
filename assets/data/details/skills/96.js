@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/96"] = {"actions":[{"image":"assets/images/combat-preview/skill-096-40.webp","label":"日輪斬","group":"招式","background":"assets/images/combat-preview/back-bk140.webp","scene":"AIRP1","position":[85,15]}],"genderAffinity":{"無":100,"男":100,"女":100}};

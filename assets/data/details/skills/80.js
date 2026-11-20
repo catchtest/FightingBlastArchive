@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/80"] = {"actions":[{"image":"assets/images/combat-preview/skill-080-01.webp","label":"冥想","group":"招式","background":"assets/images/combat-preview/back-bk200.webp","scene":"CLUB3F","position":[8,19],"level":14}],"genderAffinity":{"無":100,"男":100,"女":100}};

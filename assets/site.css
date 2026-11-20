@@ -1,11 +1,3 @@
-@font-face {
-  font-family: "LXGW WenKai Mono TC";
-  src: url("fonts/LXGWWenKaiMonoTC.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-
 :root {
   --ink: #30312e;
   --deep: #103c35;

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/35"] = {"actions":[{"image":"assets/images/combat-preview/skill-035-07.webp","label":"細雪","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","position":[58,25]}],"genderAffinity":{"無":100,"男":100,"女":100}};

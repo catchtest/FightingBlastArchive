@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/45"] = {"actions":[{"image":"assets/images/combat-preview/skill-045-03.webp","label":"軍事醫療","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL23F","encounter":"鐘塔1"}],"genderAffinity":{"無":100,"男":100,"女":200}};

@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/54"] = {"actions":[{"image":"assets/images/combat-preview/skill-054-05.webp","label":"鼓勵","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1","level":28}],"genderAffinity":{"無":100,"男":100,"女":100}};

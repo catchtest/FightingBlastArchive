@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/21"] = {"actions":[{"image":"assets/images/combat-preview/skill-021-70.webp","label":"葡萄燃燒時","group":"招式","background":"assets/images/combat-preview/back-bk340.webp","scene":"MOU21","encounter":"強化人間3"}],"genderAffinity":{"無":100,"男":100,"女":100}};

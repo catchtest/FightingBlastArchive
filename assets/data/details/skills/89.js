@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/89"] = {"actions":[{"image":"assets/images/combat-preview/skill-089-04.webp","label":"Flash","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"鐘塔1","level":19}],"genderAffinity":{"無":100,"男":100,"女":100}};

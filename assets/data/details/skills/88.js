@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/88"] = {"actions":[{"image":"assets/images/combat-preview/skill-088-04.webp","label":"SoulInhaust","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"拷問室1","level":25}],"genderAffinity":{"無":100,"男":130,"女":90}};

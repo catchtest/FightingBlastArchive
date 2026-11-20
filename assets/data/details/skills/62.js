@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/62"] = {"actions":[{"image":"assets/images/combat-preview/skill-062-03.webp","label":"野戰砲","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI8","encounter":"研究基地1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

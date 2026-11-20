@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/111"] = {"actions":[{"image":"assets/images/combat-preview/skill-111-10.webp","label":"力量上升","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"救人1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

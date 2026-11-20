@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/176"] = {"actions":[{"image":"assets/images/combat-preview/skill-176-02.webp","label":"集體特殊醫療","group":"招式","background":"assets/images/combat-preview/back-bk290.webp","scene":"WILD1","encounter":"熱帶雨林1","level":36}],"genderAffinity":{"無":100,"男":100,"女":100}};

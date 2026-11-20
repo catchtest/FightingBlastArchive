@@ -1,0 +1,1 @@
+window.SCHOOL_DETAILS["skills/116"] = {"actions":[{"image":"assets/images/combat-preview/skill-116-21.webp","label":"能爆光","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1"}],"genderAffinity":{"無":100,"男":100,"女":100}};
