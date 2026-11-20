@@ -1,1 +1,1 @@
-window.SCHOOL_SCENES["CLUB3FM"] = {"lines":[["高天翔","『走吧。』",[0,1224,971,154,185]]],"conversations":[{"title":"高天翔：走吧。","group":"進入觸發區時","lines":[0],"periods":[[]],"id":"dialogue-1"}],"npcs":[],"objects":[]};
+window.SCHOOL_SCENES["CLUB3FM"] = {"lines":[["高天翔","『走吧。』",[4,1234,0,154,185]]],"conversations":[{"title":"高天翔：走吧。","group":"進入觸發區時","lines":[0],"periods":[[]],"id":"dialogue-1"}],"npcs":[],"objects":[]};

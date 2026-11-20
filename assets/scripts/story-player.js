@@ -30,11 +30,11 @@ window.mountSchoolStoryIndex = function (main) {
   index.querySelector('h1').after(resume);
 };
 
-function storyFrameImages(frame, steps, last, stage, scenes) {
+function storyFrameImages(frame, steps, last, stage, maps) {
   const paths = new Set(frame.image ? [frame.image] : []);
   for (const number of new Set([last, ...steps.flatMap(([from, to]) => [from, to])])) {
     const shot = stage.shots[number];
-    const map = shot[1] || scenes.get(shot[0])?.image;
+    const map = shot[1] || maps[shot[0]];
     if (map) paths.add(map);
     for (const [, clip] of shot[3]) {
       for (const [rect] of stage.clips[clip]) {
@@ -54,23 +54,32 @@ function loadStoryImage(images, path) {
   return images.get(path).ready;
 }
 
-window.prepareSchoolStory = async function (id, position, scenes, progress) {
-  const chapters = window.SCHOOL_STORY;
-  const stage = window.SCHOOL_STORY_STAGE;
-  if (!chapters?.length || !stage) throw new Error('Story data is missing');
-  const savedChapter = Number.isSafeInteger(progress?.frame) &&
-    chapters.find(entry => entry.id === progress.chapter && entry.frames[progress.frame]);
-  const chapter = savedChapter || chapters.find(entry => entry.id === id) || chapters[0];
-  const requested = savedChapter ? progress.frame : chapter.id === id ? parseStoryIndex(position.frame) : null;
-  const resume = Boolean(chapter.frames[requested]);
+window.prepareSchoolStory = async function (id, position, progress, loadScript) {
+  const { chapters, sheets, maps } = window.SCHOOL_STORY_INDEX;
+  const chunks = window.SCHOOL_STORY_CHAPTERS ??= Object.create(null);
+  async function loadChapter(chapterId) {
+    if (!chunks[chapterId]) await loadScript(`assets/data/story/${chapterId}.js`);
+    if (!chunks[chapterId]) throw new Error(`Story chapter is missing: ${chapterId}`);
+    return { ...chunks[chapterId], sheets };
+  }
+  const savedIndex = Number.isSafeInteger(progress?.frame)
+    ? chapters.findIndex(entry => entry.id === progress.chapter) : -1;
+  const saved = savedIndex >= 0 ? await loadChapter(chapters[savedIndex].id) : null;
+  const useSaved = Boolean(saved?.frames[progress.frame]);
+  const chapterIndex = useSaved ? savedIndex : Math.max(0, chapters.findIndex(entry => entry.id === id));
+  const chapterId = chapters[chapterIndex].id;
+  const stage = useSaved ? saved : await loadChapter(chapterId);
+  const requested = useSaved ? progress.frame : chapterId === id ? parseStoryIndex(position.frame) : null;
+  const resume = Boolean(stage.frames[requested]);
   const first = resume ? requested : 0;
-  const offset = chapter.frames.findIndex((frame, index) => index >= first && frame.kind !== 'battle');
-  const page = resume && offset === first ? parseStoryIndex((savedChapter ? progress : position).page) ?? 0 : 0;
-  const frame = chapter.frames[offset];
+  let offset = stage.frames.findIndex((frame, index) => index >= first && frame.kind !== 'battle');
+  if (offset < 0) offset = stage.frames.findIndex(frame => frame.kind !== 'battle');
+  const page = resume && offset === first ? parseStoryIndex((useSaved ? progress : position).page) ?? 0 : 0;
+  const frame = stage.frames[offset];
   const [last, steps] = frame.stage;
   const images = new Map();
-  await Promise.all([...storyFrameImages(frame, resume ? [] : steps, last, stage, scenes)].map(path => loadStoryImage(images, path)));
-  return { images, chapter: chapter.id, offset, page, resume };
+  await Promise.all([...storyFrameImages(frame, resume ? [] : steps, last, stage, maps)].map(path => loadStoryImage(images, path)));
+  return { images, stage, chapters, maps, chapterIndex, offset, page, resume, loadChapter };
 };
 
 function parseStoryIndex(value) {
@@ -79,24 +88,21 @@ function parseStoryIndex(value) {
   return Number.isSafeInteger(index) && index >= 0 ? index : null;
 }
 
-window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepared }) {
-  const chapters = window.SCHOOL_STORY;
-  const stage = window.SCHOOL_STORY_STAGE;
-  if (!chapters?.length || !stage) return;
+function playableStoryFrames(frames) {
+  return frames.flatMap((frame, offset) => frame.kind === 'battle' ? [] : [{ frame, offset }]);
+}
 
-  const playlist = [];
-  const chapterStarts = new Map();
+window.renderSchoolStory = function ({ main, close, prepared }) {
+  const { h, img: portrait } = window.createSchoolImages(window.SCHOOL_SPRITES);
+  const { images, chapters, maps, offset, page, resume, loadChapter } = prepared;
+  let { stage, chapterIndex } = prepared;
+  let playlist = playableStoryFrames(stage.frames);
   const days = new Map();
   for (const chapter of chapters) {
-    chapterStarts.set(chapter.id, playlist.length);
     if (!days.has(chapter.day)) days.set(chapter.day, []);
     days.get(chapter.day).push(chapter);
-    chapter.frames.forEach((frame, offset) => {
-      if (frame.kind !== 'battle') playlist.push({ frame, chapter: chapter.id, offset });
-    });
   }
-  const { images, chapter, offset, page, resume } = prepared;
-  const first = playlist.findIndex(entry => entry.chapter === chapter && entry.offset === offset);
+  const first = playlist.findIndex(entry => entry.offset === offset);
   const address = location.href;
 
   main.innerHTML = `<section class="story-player" aria-label="主線劇情">
@@ -111,6 +117,7 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
       <button type="button" class="player-icon speaker-icon" data-story-music aria-label="劇情音樂" aria-pressed="false"></button>
       <button type="button" class="player-icon" data-close aria-label="關閉" title="關閉"></button>
     </header>
+    <p class="story-status" role="status" hidden></p>
     <div class="story-area">
       <div class="story-screen">
         <canvas width="320" height="200" aria-label="遊戲場景"></canvas>
@@ -131,6 +138,7 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
   </section>`;
 
   const player = main.querySelector('.story-player');
+  const status = player.querySelector('.story-status');
   const toolbar = player.querySelector('.story-toolbar');
   const closeDialog = player.querySelector('.story-close-dialog');
   const screen = player.querySelector('.story-screen');
@@ -145,9 +153,9 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
   const musicButton = player.querySelector('[data-story-music]');
   const talk = window.createSchoolTalk(screen, portrait, () => step(1));
   const abort = new AbortController();
-  const sprites = stage.clips.map(clip => ({
-    frames: clip, ticks: clip.reduce((sum, frame) => sum + frame[3], 0)
-  }));
+  const spriteClips = clips => Object.fromEntries(Object.entries(clips).map(([id, clip]) =>
+    [id, { frames: clip, ticks: clip.reduce((sum, frame) => sum + frame[3], 0) }]));
+  let sprites = spriteClips(stage.clips);
   const spriteNodes = new Map();
   const width = canvas.width, height = canvas.height;
   let index = first;
@@ -164,18 +172,18 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
     musicButton.title = musicEnabled ? '關閉劇情音樂' : '開啟劇情音樂';
   }
 
+  function unloadMusic() {
+    if (!audio.hasAttribute('src')) return;
+    ++musicRequest;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  }
+
   function syncMusic(next) {
-    if (cue?.[2] !== next?.[2]) {
-      ++musicRequest;
-      audio.removeAttribute('src');
-      audio.load();
-    }
+    if (cue?.[2] !== next?.[2] || !next || !musicEnabled) unloadMusic();
     cue = next;
-    if (!cue || !musicEnabled) {
-      ++musicRequest;
-      audio.pause();
-      return;
-    }
+    if (!cue || !musicEnabled) return;
     const [track, loop] = cue;
     audio.loop = loop;
     if (!audio.hasAttribute('src')) audio.src = `assets/audio/track-${String(track).padStart(2, '0')}.m4a`;
@@ -185,6 +193,7 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
         if (request === musicRequest && error.name === 'NotAllowedError') {
           musicEnabled = false;
           updateMusicButton();
+          unloadMusic();
         }
       });
     }
@@ -202,11 +211,11 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
   }
 
   function background(shot) {
-    return shot[1] || scenes.get(shot[0])?.image;
+    return shot[1] || maps[shot[0]];
   }
 
   function prepare(frame, steps, last) {
-    const paths = storyFrameImages(frame, steps, last, stage, scenes);
+    const paths = storyFrameImages(frame, steps, last, stage, maps);
     const atlases = stage.sheets.map(sheet => sheet.image);
     for (const path of images.keys()) {
       if (!paths.has(path) && !atlases.includes(path)) images.delete(path);
@@ -303,8 +312,7 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
 
   function savePosition() {
     if (address !== location.href) return;
-    const { chapter, offset: frame } = playlist[index];
-    const position = { chapter, frame, page: talk.page };
+    const position = { chapter: chapters[chapterIndex].id, frame: playlist[index].offset, page: talk.page };
     saveStoryPreference('position', JSON.stringify(position));
     try { history.replaceState({ ...history.state, storyPosition: position }, ''); } catch {}
   }
@@ -312,13 +320,14 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
   async function seek(target, replay = true, backwards = false, startPage = 0) {
     const request = ++revision;
     cancelAnimationFrame(animation);
+    status.hidden = true;
     index = Math.max(0, Math.min(playlist.length - 1, target));
-    const { frame, chapter } = playlist[index];
+    const { frame } = playlist[index];
     syncMusic(frame.music);
     const [last, script] = frame.stage;
     const steps = replay && speed.value !== 'instant' ? script : [];
     const autoTicks = backwards ? 0 : frame.autoTicks;
-    picker.value = chapter;
+    picker.value = chapters[chapterIndex].id;
     ending.hidden = true;
     talk.show(null);
     shown = false;
@@ -374,6 +383,33 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
     draw(performance.now());
   }
 
+  async function selectChapter(target, atEnd = false, backwards = false) {
+    if (target < 0 || target >= chapters.length) return;
+    if (target === chapterIndex) {
+      seek(atEnd ? playlist.length - 1 : 0, !atEnd, backwards);
+      return;
+    }
+    const request = ++revision;
+    cancelAnimationFrame(animation);
+    status.hidden = true;
+    const chapter = chapters[target];
+    try {
+      const next = await loadChapter(chapter.id);
+      if (request !== revision) return;
+      stage = next;
+      playlist = playableStoryFrames(stage.frames);
+      sprites = spriteClips(stage.clips);
+      chapterIndex = target;
+      seek(atEnd ? playlist.length - 1 : 0, !atEnd, backwards);
+    } catch (error) {
+      if (request !== revision) return;
+      console.error(error);
+      seek(index, false, false, talk.page);
+      status.textContent = `無法讀取「${chapter.title}」，請再試一次。`;
+      status.hidden = false;
+    }
+  }
+
   function step(direction) {
     if (!shown && direction > 0) {
       seek(index, false);
@@ -383,11 +419,14 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
       savePosition();
       return;
     }
-    if (index + direction < 0 || index + direction >= playlist.length) return;
+    if (index + direction < 0 || index + direction >= playlist.length) {
+      selectChapter(chapterIndex + direction, direction < 0, direction < 0);
+      return;
+    }
     seek(index + direction, direction > 0, direction < 0);
   }
 
-  picker.addEventListener('change', () => seek(chapterStarts.get(picker.value)));
+  picker.addEventListener('change', () => selectChapter(chapters.findIndex(chapter => chapter.id === picker.value)));
   speed.addEventListener('change', () => {
     if (speed.value === 'instant' && !shown) seek(index, false);
   });
@@ -420,8 +459,8 @@ window.renderSchoolStory = function ({ main, scenes, h, portrait, close, prepare
       case 'Escape': close(); break;
       case 'ArrowLeft': step(-1); break;
       case 'ArrowRight': step(1); break;
-      case 'Home': seek(0); break;
-      case 'End': seek(playlist.length - 1, false); break;
+      case 'Home': selectChapter(0); break;
+      case 'End': selectChapter(chapters.length - 1, true); break;
       default: return;
     }
     event.preventDefault();

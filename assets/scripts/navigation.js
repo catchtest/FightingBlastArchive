@@ -84,7 +84,7 @@
   }
 
   function loadScript(source) {
-    const url = new URL(source.getAttribute('src'), archiveRoot);
+    const url = new URL(typeof source === 'string' ? source : source.getAttribute('src'), archiveRoot);
     if (!scripts.has(url.href)) {
       scripts.set(url.href, new Promise((resolve, reject) => {
         const script = document.createElement('script');
@@ -144,7 +144,7 @@
     main.setAttribute('aria-busy', 'true');
     try {
       const playingStory = route.category === 'story' && hasId(route.id);
-      const usesReader = playingStory || !['home', 'walkthrough', 'music', 'story'].includes(route.category);
+      const usesReader = !['home', 'walkthrough', 'music', 'story'].includes(route.category);
       let [page, app] = await Promise.all([loadPage(route.section), usesReader ? loadReader() : null]);
       if (request !== revision) return;
       const redirect = app?.redirect(route.category, route.id);
@@ -161,7 +161,9 @@
       await Promise.all(page.scripts.filter(script => !script.hasAttribute('data-detail') || hasId(route.id)).map(loadScript));
       if (request !== revision) return;
       const progress = playingStory && mode !== 'push' ? history.state?.storyPosition : null;
-      const prepared = await app?.prepare(route.category, route.id, { frame: route.frame, page: route.page }, progress);
+      const prepared = playingStory
+        ? await window.prepareSchoolStory(route.id, route, progress, loadScript)
+        : await app?.prepare(route.category, route.id);
       if (request !== revision) return;
       if (target.href !== location.href && !updateAddress(target, mode !== 'push')) return;
       if (renderedAddress !== target.href) {
@@ -183,12 +185,15 @@
         activeNavLink = navLink;
       }
       description.content = page.description;
-      if (mode !== 'initial' || usesReader) {
+      if (mode !== 'initial' || usesReader || playingStory) {
         main.replaceChildren(...page.content.map(element => document.importNode(element, true)));
         if (isFile) restoreFileLinks(main);
       }
       if (mode !== 'initial') window.scrollTo(0, 0);
-      const title = app?.mount(route.category, route.id, prepared, () => navigateArchive(returnFromStory || href('home'), true));
+      const title = playingStory ? '劇情' : app?.mount(route.category, route.id, prepared);
+      if (playingStory) window.renderSchoolStory({
+        main, prepared, close: () => navigateArchive(returnFromStory || href('home'), true)
+      });
       if (route.category === 'music') window.mountSchoolMusic(main);
       if (route.category === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
       document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;

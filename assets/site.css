@@ -1104,7 +1104,6 @@ a.album-link:is(:hover, :focus-visible) .album-photo { border-color: #91a89c; bo
   }
 }
 
-@media (prefers-reduced-motion: reduce) { .nav-link { transition: none; } }
 
 @media (max-width: 760px) {
   .nav-notes { --note-overlap: 6px; flex-wrap: wrap; row-gap: 12px; }
@@ -1280,6 +1279,17 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   transform: translateY(0);
   pointer-events: auto;
 }
+.story-status {
+  position: absolute;
+  inset: auto 12px 12px;
+  z-index: 2;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: auto;
+  padding: 8px 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
 .story-select { position: relative; min-width: 0; }
 .story-select select {
   appearance: none;
@@ -1311,7 +1321,7 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
 .story-close-dialog h2 { font-size: 1.15rem; }
 .story-close-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) {
-  .story-toolbar { transition: none; }
+  .nav-link, .story-toolbar { transition: none; }
 }
 .story-area { container-type: size; display: grid; place-items: center; min-height: 0; }
 .story-screen {

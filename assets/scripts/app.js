@@ -4,6 +4,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
 
   const archive = window.ARCHIVE;
   const spriteData = window.SCHOOL_SPRITES || {};
+  const { h, local, sheetFor, sprite, img } = window.createSchoolImages(spriteData);
   const sceneSprites = window.SCHOOL_SCENES = Object.create(null);
   const spriteScenes = new Set(spriteData.sceneIds || []);
   const sceneLoads = new Map();
@@ -23,14 +24,10 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   const byTopic = new Map(topics.map(topic => [topic.key, topic]));
   const first = new Intl.NumberFormat('zh-TW');
   const number = value => first.format(Number(value) || 0);
-  const h = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
   const list = value => Array.isArray(value) ? value : [];
   const defined = value => value !== null && value !== undefined && value !== '';
   const skillPower = value => !defined(value) || Number(value) === 0 ? '—' : value;
   const skillSideLabel = value => value?.replace('技能', '特技');
-  const local = value => typeof value === 'string' && value && !/^(?:[A-Za-z][\w+.-]*:|[/\\])|(?:^|[/\\])\.\.(?:[/\\]|$)/.test(value) ? value : '';
   const ic = (key, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[key] || iconPaths.maps}</svg>`;
   const link = (section, id, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${href(section, id)}">${h(label)}</a>`;
   const tag = text => `<span class="tag">${h(text)}</span>`;
@@ -54,7 +51,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   const enemies = list(archive.enemies);
   const items = list(archive.items);
   const skills = list(archive.skills);
-  const actors = collection(archive.combatRecords || enemies);
+  const actors = collection([...enemies, ...list(archive.combatRecords)]);
   const sceneIndex = collection(scenes);
   const personIndex = collection(people);
   const enemyIndex = collection(enemies);
@@ -100,37 +97,6 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
   function heading(title, additional = '') {
     return `<header class="page-heading compact-heading"><h1 class="utility-title">${h(title)}</h1>
       ${additional ? `<p class="page-meta">${additional}</p>` : ''}</header>`;
-  }
-
-  function sheetFor(rect) {
-    const [index, x, y, width, height] = list(rect);
-    const sheet = spriteData.sheets?.[index];
-    if (!sheet || !local(sheet.image) || ![index, x, y, width, height].every(Number.isInteger) ||
-        index < 0 || x < 0 || y < 0 || width <= 0 || height <= 0 ||
-        x + width > sheet.width || y + height > sheet.height) return null;
-    return sheet;
-  }
-
-  function sprite(rect, label = '', scale = 1) {
-    const sheet = sheetFor(rect);
-    if (!sheet) return '';
-    const [, x, y, width, height] = rect;
-    const factor = Number.isFinite(scale) && scale > 0 && scale <= 3 ? scale : 1;
-    const url = new URL(sheet.image, document.baseURI).href.replace(/["\\]/g, '\\$&');
-    const style = [
-      `--sprite-width:${width}px`, `--sprite-height:${height}px`,
-      `--sprite-x:${-x}px`, `--sprite-y:${-y}px`,
-      `--sheet-width:${sheet.width}px`, `--sheet-height:${sheet.height}px`,
-      `--sprite-image:url("${url}")`, `--sprite-default-scale:${factor}`
-    ].join(';');
-    return `<span class="pixel-sprite"${label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"'} style="${h(style)}"></span>`;
-  }
-
-  function img(src, alt = '', options = '', allowSprite = true) {
-    const safe = local(src);
-    if (!safe) return '';
-    const packed = allowSprite && sprite(spriteData.images?.[safe], alt);
-    return packed || `<img src="${h(safe)}" alt="${h(alt)}" ${options}>`;
   }
 
   // Original SVG symbols for the archive, separate from the game's pixel art.
@@ -1049,8 +1015,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     return null;
   }
 
-  async function prepare(category, id, position, progress) {
-    if (category === 'story') return window.prepareSchoolStory(id, position, sceneIndex, progress);
+  async function prepare(category, id) {
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
       const nextMap = new Image();
@@ -1064,18 +1029,11 @@ window.createArchiveReader = function ({ main, href, navigateArchive }) {
     }
   }
 
-  function mount(category, id, prepared, closeStory) {
+  function mount(category, id, prepared) {
     let page = '';
     if (category === 'search') {
       renderSearch(id);
       page = main.dataset.searchTitle;
-    } else if (category === 'story') {
-      page = '劇情';
-      window.renderSchoolStory({
-        main, scenes: sceneIndex, h, prepared,
-        portrait: path => img(path),
-        close: closeStory
-      });
     } else if (category === 'maps' && (!id || sceneIndex.has(String(id))) && campus) {
       const scene = id ? sceneIndex.get(String(id)) : campus;
       mapEdgeColors = JSON.parse(main.querySelector('[data-map-edge-colors]')?.dataset.mapEdgeColors || '{}');
