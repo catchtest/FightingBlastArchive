@@ -646,15 +646,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const [half, full] = ['超自然門半開', '超自然門全開'];
     const door = flags.has(half) && flags.has(full);
     const fields = Object.entries(periods).filter(([flag]) => flags.has(flag) && !(door && [half, full].includes(flag)))
-      .map(([flag, [on, off]]) => ({ label: flag, flags: [flag], options: [['', off], [flag, on]] }));
-    if (door) fields.push({ label: '超自然門', flags: [half, full], options: [['', '超自然門未開'], [half, periods[half][0]], [full, periods[full][0]]] });
-    return fields;
+      .map(([flag, [on, off]]) => [[null, off], [flag, on]]);
+    if (door) fields.push([[null, '超自然門未開'], [half, periods[half][0]], [full, periods[full][0]]]);
+    const options = fields.reduce((combinations, choices) => combinations.flatMap(({ enabled, labels }) =>
+      choices.map(([flag, label]) => ({ enabled: flag ? [...enabled, flag] : enabled, labels: [...labels, label] }))),
+    [{ enabled: [], labels: [] }]);
+    return { flags: [...flags].filter(flag => Object.hasOwn(periods, flag)), options };
   }
 
-  function periodSelect(field, index, flags) {
-    const current = field.flags.findLast(flag => flags.has(flag)) || '';
-    return `<select name="period-${index}" data-map-period>${field.options.map(([value, label]) =>
-      `<option value="${h(value)}"${value === current ? ' selected' : ''}>${h(label)}</option>`).join('')}</select>`;
+  function periodSelect({ flags, options }) {
+    if (!flags.length) return '';
+    // Enabled choices follow disabled choices, with the fully open door last.
+    const current = options.findLastIndex(({ enabled }) => enabled.every(flag => mapFlags.has(flag)));
+    return `<label><span class="atlas-control-label">場景狀態</span><select name="period" data-map-period>
+      ${options.map(({ labels }, index) =>
+        `<option value="${index}"${index === current ? ' selected' : ''}>${h(labels.join('・'))}</option>`).join('')}
+    </select></label>`;
   }
 
   function encounterRules(scene) {
@@ -686,7 +693,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const onlyGroup = tiers.filter(tier => tier.groups.length).length === 1;
     return `<dialog class="map-encounters" id="map-encounters" aria-labelledby="map-encounters-title">
       <header><h2 id="map-encounters-title">隨機遇敵</h2>
-        <form method="dialog"><button type="submit" class="button" aria-label="關閉" autofocus>×</button></form></header>
+        <form method="dialog"><button type="submit" class="close-button" aria-label="關閉" autofocus>✕</button></form></header>
       <div class="encounter-content">
       ${tiers.length > 1 ? '<p class="page-meta">依原作判定順序排列。符合多項條件時，採用最上方符合的一項。</p>' : ''}
       ${tiers.map(tier => {
@@ -940,40 +947,26 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     });
   }
 
-  function bindMapPeriods(scene, periods) {
-    if (!periods.length) return;
-    const settings = main.querySelector('#atlas-periods');
-    const trigger = main.querySelector(settings ? '[data-map-settings]' : '[data-map-period]');
-    const selects = [...main.querySelectorAll('[data-map-period]')];
-    async function changePeriod() {
-      const next = new Set(mapFlags);
-      for (const [index, field] of periods.entries()) {
-        for (const flag of field.flags) next.delete(flag);
-        if (selects[index].value) next.add(selects[index].value);
-      }
+  function bindMapPeriods(scene, { flags, options }, background) {
+    const select = main.querySelector('[data-map-period]');
+    select?.addEventListener('change', async () => {
+      const { enabled } = options[select.selectedIndex];
+      const next = new Set([...mapFlags].filter(flag => !flags.includes(flag)).concat(enabled));
       mapFlags = next;
       try { sessionStorage.setItem(mapPeriodKey, JSON.stringify([...next])); } catch { /* Optional preference storage. */ }
+      const image = mapImage(scene, next);
+      if (image !== background) await preloadMap(image);
+      if (!select.isConnected || next !== mapFlags) return;
       const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
-      await preloadMap(mapImage(scene, next));
-      if (!trigger.isConnected || next !== mapFlags) return;
+      const focused = select === document.activeElement;
       atlasDetail(scene);
       if (mapZoom !== 'window') {
         const view = main.querySelector('.atlas-viewport');
         if (view) view.scrollLeft = scroll.left;
         window.scrollTo({ top: scroll.top, behavior: 'instant' });
       }
-      main.querySelector(settings ? '[data-map-settings]' : '[data-map-period]')?.focus({ preventScroll: true });
-    }
-    if (settings) {
-      bindMapDialog(trigger, settings);
-      const form = settings.querySelector('[data-map-settings-form]');
-      trigger.addEventListener('click', () => form.reset());
-      form.addEventListener('submit', event => {
-        event.preventDefault();
-        settings.close();
-        changePeriod();
-      });
-    } else trigger.addEventListener('change', changePeriod);
+      if (focused) main.querySelector('[data-map-period]')?.focus({ preventScroll: true });
+    });
   }
 
   function atlasDetail(scene) {
@@ -991,8 +984,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         <h1>${h(titleOf(scene))}</h1>
         <div class="atlas-controls">
           ${mapPicker(scene)}
-          ${periods.length === 1 ? `<label><span class="atlas-control-label">場景狀態</span>${periodSelect(periods[0], 0, mapFlags)}</label>` : ''}
-          ${periods.length > 1 ? '<button type="button" class="button" data-map-settings aria-haspopup="dialog" aria-controls="atlas-periods">場景狀態</button>' : ''}
+          ${periodSelect(periods)}
           ${graphic ? `<label><span class="atlas-control-label">縮放</span>
             <select data-map-zoom>
               ${[['1', '1×'], ['2', '2×'], ['3', '3×'], ['fit', '適合寬度'], ['window', '適合視窗']].map(([value, label]) =>
@@ -1004,18 +996,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       </header>
       ${graphic ? graphic.html : notice('這個場景沒有地圖畫面。')}
       ${encounters}
-      ${periods.length > 1 ? `<dialog class="atlas-destinations atlas-periods" id="atlas-periods" aria-labelledby="atlas-periods-title">
-        <form method="dialog"><h2 id="atlas-periods-title">場景狀態</h2><button type="submit" class="button" aria-label="關閉">×</button></form>
-        <form data-map-settings-form>${periods.map((field, index) =>
-          `<label>${h(field.label)}${periodSelect(field, index, mapFlags)}</label>`).join('')}
-          <button type="submit" class="button">套用</button>
-        </form></dialog>` : ''}
       ${routes.some(route => routeChoices(route).length > 1) ? `<dialog class="atlas-destinations" id="atlas-destinations" aria-labelledby="atlas-destination-title">
-        <form method="dialog"><h2 id="atlas-destination-title">選擇前往地點</h2><button type="submit" class="button" aria-label="關閉">×</button></form>
+        <form method="dialog"><h2 id="atlas-destination-title">選擇前往地點</h2><button type="submit" class="close-button" aria-label="關閉">✕</button></form>
         <div class="atlas-links"></div></dialog>` : ''}
     </article>`;
     const picker = main.querySelector('[data-map-picker]');
-    bindMapPeriods(scene, periods);
+    bindMapPeriods(scene, periods, background);
     picker.addEventListener('change', () => {
       if (picker.value) navigateArchive(href('maps', picker.value));
     });

@@ -34,7 +34,7 @@
     panel.innerHTML = `
       <header class="music-player-heading">
         <strong data-title aria-live="polite"></strong>
-        <button type="button" class="player-icon" data-close aria-label="關閉播放器" title="關閉播放器"></button>
+        <button type="button" class="close-button" data-close aria-label="關閉播放器" title="關閉播放器">✕</button>
       </header>
       <div class="music-progress">
         <span data-elapsed>0:00</span>

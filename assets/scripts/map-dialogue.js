@@ -15,7 +15,7 @@
     dialog.className = 'conversation-library';
     const titleId = `conversation-title-${++libraryNumber}`;
     dialog.setAttribute('aria-labelledby', titleId);
-    dialog.innerHTML = `<header class="conversation-library-heading"><h2 id="${titleId}"></h2><form method="dialog"><button class="button" aria-label="關閉">×</button></form></header><div class="conversation-groups"></div>`;
+    dialog.innerHTML = `<header class="conversation-library-heading"><h2 id="${titleId}"></h2><form method="dialog"><button type="submit" class="close-button" aria-label="關閉">✕</button></form></header><div class="conversation-groups"></div>`;
     dialog.querySelector('h2').textContent = `${label || '場景'}・對話`;
     const grouped = new Map();
     for (const entry of entries) {

@@ -145,7 +145,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
         <option value="instant">瞬間</option>
       </select></span>
       <button type="button" class="player-icon speaker-icon" data-story-music aria-label="劇情音樂" aria-pressed="false"></button>
-      <button type="button" class="player-icon" data-close aria-label="關閉" title="關閉"></button>
+      <button type="button" class="close-button" data-close aria-label="關閉" title="關閉">✕</button>
     </header>
     <p class="story-status" role="status" hidden></p>
     <div class="story-area">
@@ -278,6 +278,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
 
   function drawSprites(poses, x, y) {
     const visible = new Set();
+    let previous = light;
     for (const { slot, rect, x: ax, y: ay, depth } of poses) {
       const [sheet, sx, sy, width, height] = rect;
       const left = Math.round(ax - x), top = Math.round(ay - y);
@@ -288,10 +289,12 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
         element.className = 'story-sprite';
         element.dataset.slot = slot;
         element.setAttribute('aria-hidden', 'true');
-        layers.append(element);
         node = { element };
         spriteNodes.set(slot, node);
       }
+      // Equal z-indices follow the draw queue instead of the order nodes first appeared.
+      if (previous.nextElementSibling !== node.element) previous.after(node.element);
+      previous = node.element;
       const zIndex = Math.round(depth) * 3 + 2;
       const style = `left:${left}px;top:${top}px;z-index:${zIndex};width:${width}px;height:${height}px;` +
         `background-position:-${sx}px -${sy}px;background-image:url("${stage.sheets[sheet].image}")`;

@@ -32,15 +32,13 @@ window.renderArchiveDetails = function ({
     }).join(' ');
   }
 
-  function restFields(record, omitted = [], renderField) {
+  function restFields(record, omitted = []) {
     const values = { ...record.fields };
     if (!defined(values['性別']) && defined(values['姓別'])) values['性別'] = values['姓別'];
     const omit = [...technical, ...omitted];
     const entries = Object.entries(values).filter(([label, value]) => !omit.includes(label) && defined(value));
     if (!entries.length) return '';
     return `<dl class="attributes">${entries.map(([label, value]) => {
-      const rendered = renderField?.(label);
-      if (rendered) return rendered;
       const text = Array.isArray(value) ? value.join('、') : String(value);
       const wide = text.includes('\n') || text.length > 50;
       return `<div class="attribute${wide ? ' attribute-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${label === '性別' ? genderLabel(text) : h(text)}</dd></div>`;
@@ -220,11 +218,15 @@ window.renderArchiveDetails = function ({
     return text ? `<p class="record-note">${h(text)}</p>` : '';
   }
 
+  function statChip(label, content, width = '') {
+    return `<div class="stat-chip${width ? ` stat-chip-${width}` : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${content}</dd></div>`;
+  }
+
   function statStrip(title, pairs) {
     const visible = pairs.filter(([, value]) => defined(value) && value !== '無');
     return visible.length ? `<section class="record-stats">${title ? `<h2>${h(title)}</h2>` : ''}
       <dl class="stat-strip">${visible.map(([label, value, columns]) =>
-        `<div class="stat-chip${columns === 2 ? ' stat-chip-double' : label === '特效' || String(value).length > 24 ? ' stat-chip-wide' : ''}"><dt><span class="record-label">${h(label)}</span></dt><dd>${h(value)}</dd></div>`).join('')}</dl></section>` : '';
+        statChip(label, h(value), columns === 2 ? 'double' : label === '特效' || String(value).length > 24 ? 'wide' : '')).join('')}</dl></section>` : '';
   }
 
   function percentage(value) {
@@ -299,22 +301,18 @@ window.renderArchiveDetails = function ({
     return recordLinks('maps', [...new Set([...list(record.scenes), ...list(record.battles)])], sceneIndex);
   }
 
-  function actorSkills(actor) {
+  function actorSkillStats(actor) {
     const rate = percentage(actor?.fields?.['使用機率']);
     const links = recordLinks('skills', actor?.skills, skillIndex);
-    const label = defined(rate) ? '特技使用率' : '特技';
-    const content = defined(rate)
-      ? `${h(rate)}${links ? ` <span class="record-label">特技</span> ${links}` : ''}`
-      : links;
-    return { label, rate, links, row: recordLine(label, content, links ? 'record-line--skill-rate' : '') };
+    const chance = defined(rate) ? statChip('使用特技', h(rate)) : '';
+    const skills = links.trim() ? statChip('特技', links, 'fill') : '';
+    return chance || skills ? `<div class="actor-skill-stats"><dl class="stat-strip">${chance}${skills}</dl></div>` : '';
   }
 
   function actorSummary(actor) {
     const { 性別, 必殺率, 打擊屬性, 打擊特效, 出現率, ...otherFields } = actor.fields || {};
-    const skills = actorSkills(actor);
     const summaryFields = {
       性別,
-      ...(skills.row ? { [skills.label]: skills.rate || skills.links } : {}),
       普攻屬性: 打擊屬性,
       普攻暴擊: percentage(必殺率),
       普攻特效: defined(打擊特效) && 打擊特效 !== '無' && defined(出現率) ? `${打擊特效} (${出現率}%)` : 打擊特效,
@@ -323,18 +321,18 @@ window.renderArchiveDetails = function ({
     const fields = Object.fromEntries(Object.entries(summaryFields).map(([key, value]) => [key, value === '無' ? '—' : value]));
     const summary = { fields };
     return statStrip('戰鬥能力', valuesFor(summary, combatFields)) +
-      restFields(summary, [...combatFields.map(([key]) => key), '特攻數量', '使用機率', '得到物品', '得到率'],
-        label => label === skills.label && skills.links ? skills.row : '');
+      restFields(summary, [...combatFields.map(([key]) => key), '特攻數量', '使用機率', '得到物品', '得到率']) +
+      actorSkillStats(actor);
   }
 
-  function actorRecords(actor, locations = true, related = '', skillRow = '') {
+  function actorRecords(actor, locations = true, related = '') {
     if (!actor) return '';
     const drop = itemIndex.get(String(actor.drop));
     const rate = actor.fields?.['得到率'];
+    const places = locations ? locationLinks(actor).trim() : '';
     const rows = recordLine('掉落物', drop && Number(rate) > 0 ? `${itemLink(drop.id)} · ${h(rate)}%` : '') +
-      skillRow +
-      (locations ? recordLine('出現地點', locationLinks(actor)) : '') + related;
-    return rows ? `<dl class="record-lines">${rows}</dl>` : '';
+      (places ? statChip('出現地點', places, 'fill') : '') + related;
+    return rows ? `<dl class="record-lines${places ? ' stat-strip' : ''}">${rows}</dl>` : '';
   }
 
 
@@ -371,7 +369,8 @@ window.renderArchiveDetails = function ({
       ${equipment(person)}
       ${hasEnemy ? recordSection('戰鬥資料', link('enemies', person.enemy, '查看敵人資料')) : `
         ${affinitySection(battle || person, true)}
-        ${actorRecords(battle, false, '', training.length ? '' : actorSkills(battle).row)}`}
+        ${training.length ? '' : actorSkillStats(battle)}
+        ${actorRecords(battle, false)}`}
       ${portraitSection(person, portrait, person.name)}
       ${animations('戰鬥動作', entries)}
     </article>`;
