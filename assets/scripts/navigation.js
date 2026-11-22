@@ -185,7 +185,7 @@
     main.setAttribute('aria-busy', 'true');
     try {
       const playingStory = route.category === 'story' && hasId(route.id);
-      const usesReader = !['home', 'walkthrough', 'music', 'story'].includes(route.category);
+      const usesReader = !['home', 'walkthrough', 'music', 'story', 'save-editor'].includes(route.category);
       let [page, app] = await Promise.all([loadPage(route.section), usesReader ? loadReader() : null]);
       if (request !== revision) return;
       const redirect = app?.redirect(route.category, route.id);
@@ -236,6 +236,7 @@
         main, prepared, close: () => navigateArchive(returnFromStory || href('home'), true)
       });
       if (route.category === 'music') window.mountSchoolMusic(main);
+      if (route.category === 'save-editor') window.mountSchoolSaveEditor(main, href);
       if (route.category === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
       document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;
       if (mode !== 'initial') {

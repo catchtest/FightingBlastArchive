@@ -568,24 +568,24 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       `<a ${attributes} href="${entryUrl(route)}">${content}</a>`;
   }
 
-  function bindRouteChoices(routes) {
+  function bindRouteChoices(routes, markers) {
     const dialog = main.querySelector('#atlas-destinations');
     if (!dialog) return;
     const links = dialog.querySelector('.atlas-links');
-    for (const button of main.querySelectorAll('[data-route-choices]')) {
-      button.addEventListener('click', () => {
-        const choices = routeChoices(routes[Number(button.dataset.routeChoices)]);
-        links.innerHTML = choices.map(choice => {
-          const name = mapLabels.get(choice.target) || routeLabel(choice);
-          const sharedMap = choices.some(other => other !== choice && other.target === choice.target);
-          const sharedPosition = sharedMap && choices.some(other => other !== choice && other.target === choice.target &&
-            other.arrival[0] === choice.arrival[0] && other.arrival[1] === choice.arrival[1]);
-          const position = sharedMap ? `（${choice.arrival.join(', ')}${sharedPosition ? `，圖層 ${choice.arrivalLayer}` : ''}）` : '';
-          return `<a class="chip" href="${entryUrl(choice)}">${h(name + position)}</a>`;
-        }).join('');
-        dialog.showModal();
-      });
-    }
+    markers.addEventListener('click', event => {
+      const button = event.target.closest('[data-route-choices]');
+      if (!button) return;
+      const choices = routeChoices(routes[Number(button.dataset.routeChoices)]);
+      links.innerHTML = choices.map(choice => {
+        const name = mapLabels.get(choice.target) || routeLabel(choice);
+        const sharedMap = choices.some(other => other !== choice && other.target === choice.target);
+        const sharedPosition = sharedMap && choices.some(other => other !== choice && other.target === choice.target &&
+          other.arrival[0] === choice.arrival[0] && other.arrival[1] === choice.arrival[1]);
+        const position = sharedMap ? `（${choice.arrival.join(', ')}${sharedPosition ? `，圖層 ${choice.arrivalLayer}` : ''}）` : '';
+        return `<a class="chip" href="${entryUrl(choice)}">${h(name + position)}</a>`;
+      }).join('');
+      dialog.showModal();
+    });
   }
 
   function loadSceneSprites(id) {
@@ -784,11 +784,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}${art || pickup.container || pickup.records.length || vending ? `<span class="atlas-pickup-label">${h(label)}</span>` : ''}</${interactive ? 'button' : 'span'}>`;
   }
 
-  function bindPickups(pickups) {
-    for (const button of main.querySelectorAll('[data-pickup]')) button.addEventListener('click', () => {
-      const pickup = pickups[Number(button.dataset.pickup)];
-      window.showSchoolConversations?.(pickup.conversations, pickup.name, sprite);
-    });
+  function atlasMarkers(scene, routes, flags) {
+    const npcs = mapNpcs(sceneSpriteNpcs(scene, flags));
+    const pickups = sceneObjects(scene, flags);
+    const [tileWidth, tileHeight] = list(scene.tile);
+    const html = routes.map((route, index) => routeMarker(route, index, scene, pickups)).join('') +
+      npcs.map((npc, index) => npcMarker(scene.id, npc, index, tileWidth, tileHeight)).join('') +
+      pickups.map((pickup, index) => pickupMarker(scene.id, pickup, index, tileWidth, tileHeight)).join('');
+    return { npcs, pickups, html };
   }
 
   let mapEdgeColors = {};
@@ -807,7 +810,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       <canvas width="${width}" height="${height}" aria-hidden="true"></canvas>${tiles}</div>`;
   }
 
-  function atlasGraphic(scene, routes, npcs, pickups) {
+  function atlasGraphic(scene, markers) {
     const [cols, rows] = list(scene.grid);
     const [tileWidth, tileHeight] = list(scene.tile);
     const width = cols * tileWidth;
@@ -824,9 +827,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         <div class="atlas-canvas" style="width:${width * 2}px;height:${height * 2}px;--atlas-zoom:2">
           ${mapArtwork(scene, width, height)}
           ${foreground}
-          ${routes.map((route, index) => routeMarker(route, index, scene, pickups)).join('')}
-          ${npcs.map((npc, index) => npcMarker(scene.id, npc, index, tileWidth, tileHeight)).join('')}
-          ${pickups.map((pickup, index) => pickupMarker(scene.id, pickup, index, tileWidth, tileHeight)).join('')}
+          <div class="atlas-markers">${markers}</div>
         </div>
       </div>`
     };
@@ -925,14 +926,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(type, stopDragging);
   }
 
-  function bindDialogues(npcs) {
-    const show = (entries, label) => window.showSchoolConversations?.(entries, label, sprite);
-    for (const button of main.querySelectorAll('[data-npc]')) {
-      button.addEventListener('click', () => {
-        const npc = npcs[Number(button.dataset.npc)];
-        show(list(npc.conversations), npc.name);
-      });
-    }
+  function bindMapConversations(markers, state) {
+    markers.addEventListener('click', event => {
+      const button = event.target.closest('[data-npc], [data-pickup]');
+      if (!button) return;
+      const { npc, pickup } = button.dataset;
+      const actor = npc === undefined ? state.pickups[Number(pickup)] : state.npcs[Number(npc)];
+      window.showSchoolConversations?.(actor.conversations, actor.name, sprite);
+    });
   }
 
   function bindMapDialog(trigger, dialog) {
@@ -947,15 +948,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     });
   }
 
-  function bindMapPeriods(scene, { flags, options }, background) {
+  function bindMapPeriods(scene, { flags, options }, routes, state) {
     const select = main.querySelector('[data-map-period]');
+    const markers = main.querySelector('.atlas-markers');
     select?.addEventListener('change', async () => {
       const { enabled } = options[select.selectedIndex];
       const next = new Set([...mapFlags].filter(flag => !flags.includes(flag)).concat(enabled));
       mapFlags = next;
       try { sessionStorage.setItem(mapPeriodKey, JSON.stringify([...next])); } catch { /* Optional preference storage. */ }
       const image = mapImage(scene, next);
-      if (image !== background) await preloadMap(image);
+      if (image === state.background) {
+        const updated = atlasMarkers(scene, routes, next);
+        if (markers && state.html !== updated.html) markers.innerHTML = updated.html;
+        Object.assign(state, updated);
+        return;
+      }
+      await preloadMap(image);
       if (!select.isConnected || next !== mapFlags) return;
       const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
       const focused = select === document.activeElement;
@@ -974,10 +982,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const periods = scenePeriods(scene);
     main.classList.add('content--atlas');
     const routes = mapRoutes(scene);
-    const npcs = mapNpcs(sceneSpriteNpcs(scene, mapFlags));
-    const pickups = sceneObjects(scene, mapFlags);
     const background = mapImage(scene, mapFlags);
-    const graphic = atlasGraphic({ ...scene, image: background }, routes, npcs, pickups);
+    const state = { ...atlasMarkers(scene, routes, mapFlags), background };
+    const graphic = atlasGraphic({ ...scene, image: background }, state.html);
     const encounters = mapEncounters(scene);
     main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}">
       <header class="atlas-heading">
@@ -1001,15 +1008,17 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         <div class="atlas-links"></div></dialog>` : ''}
     </article>`;
     const picker = main.querySelector('[data-map-picker]');
-    bindMapPeriods(scene, periods, background);
+    bindMapPeriods(scene, periods, routes, state);
     picker.addEventListener('change', () => {
       if (picker.value) navigateArchive(href('maps', picker.value));
     });
     if (encounters) bindMapDialog(main.querySelector('[data-map-encounters]'), main.querySelector('#map-encounters'));
-    bindDialogues(npcs);
-    bindPickups(pickups);
-    bindRouteChoices(routes);
-    if (graphic) bindAtlas(scene, graphic, routes);
+    if (graphic) {
+      const markers = main.querySelector('.atlas-markers');
+      bindMapConversations(markers, state);
+      bindRouteChoices(routes, markers);
+      bindAtlas(scene, graphic, routes);
+    }
   }
 
   let details;
