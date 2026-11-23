@@ -26,13 +26,16 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const searchTerms = value => normalize(value).trim().split(/\s+/).filter(Boolean);
   const mapZoomModes = ['1', '2', '3', 'fit', 'window'];
   let mapZoom = '2';
-  const mapPeriodKey = `school-map-period:${new URL(document.baseURI).pathname}`;
-  let mapFlags = new Set();
+  const mapMomentKey = 'school-map-moment';
+  const mapLayerKey = 'school-map-layers';
+  let mapMoment;
+  let hiddenMapLayers = new Set(['blocking']);
   try {
     const saved = sessionStorage.getItem('school-map-zoom');
     if (mapZoomModes.includes(saved)) mapZoom = saved;
-    const period = sessionStorage.getItem(mapPeriodKey) || '';
-    mapFlags = new Set(period.startsWith('[') ? list(JSON.parse(period)) : period.endsWith(':1') ? [period.slice(0, -2)] : []);
+    mapMoment = sessionStorage.getItem(mapMomentKey);
+    const hidden = sessionStorage.getItem(mapLayerKey);
+    if (hidden) hiddenMapLayers = new Set(list(JSON.parse(hidden)));
   } catch { /* Local files may not allow browser storage. */ }
 
   const scenes = list(archive.scenes);
@@ -561,7 +564,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const label = multi ? `${routeLabel(route)} ▾` : routeLabel(route);
     const [cols, rows] = scene.grid;
     const [x, y] = routeCenter(route, pickups, scene.tile);
-    const attributes = `class="atlas-hotspot" style="left:${x / cols * 100}%;top:${y / rows * 100}%"
+    const attributes = `class="atlas-hotspot" data-atlas-layer="exits" style="left:${x / cols * 100}%;top:${y / rows * 100}%"
       aria-label="${h(multi ? `選擇前往地點，${routeLabel(route)}` : `前往${routeLabel(route)}`)}"`;
     const content = `<span aria-hidden="true">↗</span><span class="atlas-hotspot-label">${h(label)}</span>`;
     return multi ? `<button type="button" ${attributes} data-route-choices="${index}" aria-haspopup="dialog">${content}</button>` :
@@ -606,7 +609,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
             return { ...group, lines: group.lines.map(index => lines[index]) };
           });
           const actor = row => ({ ...row, conversations: row.conversations.map(index => conversations[index]) });
-          const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods'])));
+          const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods', 'blocks'])));
           const objects = data.objects.map(row =>
             actor(unpack(row, ['event', 'x', 'y', 'name', 'rect', 'conversations', 'periods', 'offset', 'animation'])));
           if (layoutIds.has(id) && !data.layout) throw new Error(`Missing scene layout: ${id}`);
@@ -634,34 +637,57 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return list(rows).filter(row => matchesPeriod(row, flags));
   }
 
-  function scenePeriods(scene) {
-    const data = sceneSprites[scene.id] || {};
-    const flags = new Set(list(scene.mapStates).map(row => row.period.split(':')[0]));
-    const actors = [...list(data.npcs), ...list(data.objects)];
-    const conversations = new Set(actors.flatMap(actor => actor.conversations));
-    for (const row of [...actors, ...conversations]) {
-      for (const rule of list(row.periods)) for (const [flag] of list(rule)) flags.add(flag);
-    }
-    const periods = spriteData.periods || {};
-    const [half, full] = ['超自然門半開', '超自然門全開'];
-    const door = flags.has(half) && flags.has(full);
-    const fields = Object.entries(periods).filter(([flag]) => flags.has(flag) && !(door && [half, full].includes(flag)))
-      .map(([flag, [on, off]]) => [[null, off], [flag, on]]);
-    if (door) fields.push([[null, '超自然門未開'], [half, periods[half][0]], [full, periods[full][0]]]);
-    const options = fields.reduce((combinations, choices) => combinations.flatMap(({ enabled, labels }) =>
-      choices.map(([flag, label]) => ({ enabled: flag ? [...enabled, flag] : enabled, labels: [...labels, label] }))),
-    [{ enabled: [], labels: [] }]);
-    return { flags: [...flags].filter(flag => Object.hasOwn(periods, flag)), options };
+  const emptyMapFlags = new Set();
+
+  function mapMomentIndex() {
+    return Math.max(0, window.SCHOOL_MAP_PERIODS.moments.findIndex(({ label }) => label === mapMoment));
   }
 
-  function periodSelect({ flags, options }) {
-    if (!flags.length) return '';
-    // Enabled choices follow disabled choices, with the fully open door last.
-    const current = options.findLastIndex(({ enabled }) => enabled.every(flag => mapFlags.has(flag)));
-    return `<label><span class="atlas-control-label">場景狀態</span><select name="period" data-map-period>
-      ${options.map(({ labels }, index) =>
-        `<option value="${index}"${index === current ? ' selected' : ''}>${h(labels.join('・'))}</option>`).join('')}
-    </select></label>`;
+  function currentMapFlags() {
+    return window.SCHOOL_MAP_PERIODS?.moments[mapMomentIndex()]?.flags ?? emptyMapFlags;
+  }
+
+  function scenePeriods(scene) {
+    const { moments, end } = window.SCHOOL_MAP_PERIODS;
+    const options = [];
+    let previous;
+    for (const [index, moment] of moments.entries()) {
+      const { flags } = moment;
+      const npcs = mapNpcs(sceneSpriteNpcs(scene, flags)).map(({ x, y, name, rect, offset, blocks, conversations }) =>
+        [x, y, name, rect, offset, blocks, conversations.map(row => row.id)]);
+      const objects = sceneObjects(scene, flags).map(({ event, conversations }) => [event, conversations.map(row => row.id)]);
+      const state = JSON.stringify([mapImage(scene, flags), npcs, objects]);
+      if (state !== previous) options.push({ ...moment, index });
+      previous = state;
+    }
+    return options.map((option, index) => {
+      const next = options[index + 1];
+      const until = next ? `${next.label}前` : end;
+      return { ...option, until, range: `${option.label} ～ ${until}` };
+    });
+  }
+
+  function periodPoint(label, prefix = '') {
+    const dayEnd = label.indexOf('・') + 1;
+    return `<span>${h(prefix + label.slice(0, dayEnd))}</span><wbr><span>${h(label.slice(dayEnd))}</span>`;
+  }
+
+  function periodSelect(options) {
+    if (options.length < 2) return '';
+    const moment = mapMomentIndex();
+    const current = options.findLastIndex(({ index }) => index <= moment);
+    return `<div class="atlas-period-control"><span id="atlas-period-title" class="atlas-control-label">場景時段</span>
+      <details class="atlas-period-dropdown">
+        <summary class="atlas-period-field" aria-labelledby="atlas-period-title atlas-period-value">
+          <span class="atlas-period-value" id="atlas-period-value">${h(options[current].range)}</span>
+          <span class="atlas-period-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="atlas-period-options" role="group" aria-labelledby="atlas-period-title">
+          ${options.map(({ label, until, range }, index) => `<button type="button" class="atlas-period-option" data-map-period="${index}"
+            aria-label="${h(range)}"${index === current ? ' aria-current="true"' : ''}>
+            <span>${periodPoint(label)}</span><span>${periodPoint(until, '～ ')}</span></button>`).join('')}
+        </div>
+      </details></div>`;
   }
 
   function encounterRules(scene) {
@@ -732,8 +758,10 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       if (!other) points.set(key, { ...npc });
       else {
         const conversations = new Map([...list(other.conversations), ...list(npc.conversations)].map(row => [row.id, row]));
+        const blocks = other.blocks || npc.blocks;
         if (!list(other.conversations).length && list(npc.conversations).length) Object.assign(other, npc);
         other.conversations = [...conversations.values()];
+        other.blocks = blocks;
       }
     }
     return [...points.values()];
@@ -745,10 +773,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const y = npc.y * tileHeight + (npc.offset?.[1] ?? Math.floor(tileHeight / 2) - height);
     const depth = window.schoolMapActorDepth(scene, npc, npc.y * tileHeight);
     const style = `left:calc(${x}px * var(--atlas-zoom, 2));top:calc(${y}px * var(--atlas-zoom, 2));z-index:${depth}`;
-    const image = sprite(npc.rect, '', 1, true);
-    return list(npc.conversations).length ? `<button class="atlas-npc" type="button" data-npc="${index}" aria-haspopup="dialog" style="${style}"
-        aria-label="${h(`與${npc.name}對話`)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></button>` :
-      `<span class="atlas-npc atlas-npc-static" style="${style}" role="img" aria-label="${h(npc.name)}">${image}<span class="atlas-npc-label">${h(npc.name)}</span></span>`;
+    const interactive = npc.conversations.length > 0;
+    const passage = npc.blocks === true ? '擋路' : npc.blocks === false ? '可穿越' : '';
+    const label = interactive ? `與${npc.name}對話` : npc.name;
+    const tag = interactive ? 'button' : 'span';
+    const attributes = interactive ? `type="button" data-npc="${index}" aria-haspopup="dialog"` : 'role="img"';
+    return `<${tag} ${attributes} class="atlas-npc" data-atlas-layer="people" style="${style}"
+      aria-label="${h(passage ? `${label}，${passage}` : label)}">${sprite(npc.rect, '', 1, true)}
+      <span class="atlas-npc-label">${h(npc.name)}${passage ? `<small>${passage}</small>` : ''}</span></${tag}>`;
   }
 
   function sceneObjects(scene, flags) {
@@ -779,9 +811,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const depth = art ? window.schoolMapActorDepth(scene, pickup, y * tileHeight, pickup.event) : 150000;
     const size = art ? '' : `width:calc(${tileWidth}px * var(--atlas-zoom));height:calc(${tileHeight}px * var(--atlas-zoom))`;
     const style = `left:calc(${left}px * var(--atlas-zoom));top:calc(${top}px * var(--atlas-zoom));z-index:${depth};${size}`;
-    return `<${interactive ? `button type="button" data-pickup="${index}" aria-haspopup="dialog"` : 'span role="img"'} class="atlas-pickup${interactive ? '' : ' atlas-object-static'}${placed ? ' atlas-object-original' : ''}${animation ? ' atlas-object-animated' : ''}${art ? '' : ' atlas-object-trigger'}"
+    return `<${interactive ? `button type="button" data-pickup="${index}" aria-haspopup="dialog"` : 'span role="img"'} class="atlas-pickup${interactive ? '' : ' atlas-object-static'}${placed ? ' atlas-object-original' : ''}${animation ? ' atlas-object-animated' : ''}${art ? '' : ' atlas-object-trigger'}" data-atlas-layer="events"
       aria-label="${h(interactive ? label === '相關對話' ? '調查此處' : `查看${label}` : label)}" style="${style}">
-      ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}${art || pickup.container || pickup.records.length || vending ? `<span class="atlas-pickup-label">${h(label)}</span>` : ''}</${interactive ? 'button' : 'span'}>`;
+      ${art ? `<span class="atlas-pickup-art">${art}</span>` : ''}<span class="atlas-pickup-label">${h(label === '相關對話' ? '調查此處' : label)}</span></${interactive ? 'button' : 'span'}>`;
+  }
+
+  function blockingTile(npc, [cols, rows]) {
+    return `<span class="atlas-blocking-tile" data-atlas-layer="blocking" aria-hidden="true"
+      style="left:${npc.x / cols * 100}%;top:${npc.y / rows * 100}%;width:${100 / cols}%;height:${100 / rows}%"></span>`;
   }
 
   function atlasMarkers(scene, routes, flags) {
@@ -790,8 +827,41 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const [tileWidth, tileHeight] = list(scene.tile);
     const html = routes.map((route, index) => routeMarker(route, index, scene, pickups)).join('') +
       npcs.map((npc, index) => npcMarker(scene.id, npc, index, tileWidth, tileHeight)).join('') +
-      pickups.map((pickup, index) => pickupMarker(scene.id, pickup, index, tileWidth, tileHeight)).join('');
+      pickups.map((pickup, index) => pickupMarker(scene.id, pickup, index, tileWidth, tileHeight)).join('') +
+      npcs.filter(npc => npc.blocks).map(npc => blockingTile(npc, scene.grid)).join('');
     return { npcs, pickups, html };
+  }
+
+  const mapLayers = [['people', '人物'], ['events', '事件與道具'], ['exits', '出入口'], ['blocking', '人物擋路格']];
+
+  function mapLayerControls() {
+    return `<details class="atlas-layers">
+      <summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>圖層</summary>
+      <div class="atlas-layer-panel" role="group" aria-label="地圖圖層">
+        ${mapLayers.map(([id, label]) => `<label><input type="checkbox" value="${id}"${hiddenMapLayers.has(id) ? '' : ' checked'}>
+          ${label}${id === 'blocking' ? '<span class="atlas-blocking-key" aria-hidden="true"></span>' : ''}</label>`).join('')}
+      </div>
+    </details>`;
+  }
+
+  function bindMapLayers(atlas) {
+    const layers = atlas.querySelector('.atlas-layers');
+    layers.addEventListener('change', ({ target }) => {
+      const { value, checked } = target;
+      if (checked) hiddenMapLayers.delete(value);
+      else hiddenMapLayers.add(value);
+      atlas.toggleAttribute(`data-hide-${value}`, !checked);
+      try { sessionStorage.setItem(mapLayerKey, JSON.stringify([...hiddenMapLayers])); } catch { /* Optional preference storage. */ }
+    });
+    atlas.addEventListener('click', ({ target }) => {
+      if (!layers.contains(target)) layers.open = false;
+    });
+    layers.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !layers.open) return;
+      event.stopPropagation();
+      layers.open = false;
+      layers.querySelector('summary').focus();
+    });
   }
 
   let mapEdgeColors = {};
@@ -866,21 +936,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       const screenY = hasArrival ? window.innerHeight / 2 : (visibleTop + visibleBottom) / 2;
       const centerY = hasArrival ? center[1] : (screenY - rect.top) / zoom;
       const followY = hasArrival || (!center && window.scrollY > 0 && visibleBottom > visibleTop);
-      const fit = mode === 'fit' || mode === 'window';
-      view.classList.toggle('atlas-viewport--fit', fit);
+      const widthZoom = view.clientWidth / graphic.width;
+      const minimumHeight = 200;
+      view.classList.toggle('atlas-viewport--fit', mode === 'fit' || mode === 'window');
       if (mode === 'fit') {
-        canvas.style.aspectRatio = `${graphic.width} / ${graphic.height}`;
-        canvas.style.width = '100%';
-        canvas.style.height = 'auto';
-        zoom = (canvas.getBoundingClientRect().width || graphic.width) / graphic.width;
+        zoom = Math.max(widthZoom, minimumHeight / graphic.height);
+      } else if (mode === 'window') {
+        const spaceBelowHeader = window.innerHeight - (view.getBoundingClientRect().top + window.scrollY) - 2;
+        const availableHeight = Math.max(minimumHeight, spaceBelowHeader);
+        zoom = Math.min(widthZoom, availableHeight / graphic.height);
       } else {
-        const availableHeight = Math.max(1, window.innerHeight - (view.getBoundingClientRect().top + window.scrollY) - 2);
-        zoom = mode === 'window' ? Math.min(view.clientWidth / graphic.width, availableHeight / graphic.height) : Number(mode);
-        canvas.style.width = `${graphic.width * zoom}px`;
-        canvas.style.height = `${graphic.height * zoom}px`;
+        zoom = Number(mode);
       }
+      canvas.style.width = `${graphic.width * zoom}px`;
+      canvas.style.height = `${graphic.height * zoom}px`;
       canvas.style.setProperty('--atlas-zoom', String(zoom));
-      view.scrollLeft = fit ? 0 : Math.round(centerX * zoom + canvas.offsetLeft - view.clientWidth / 2);
+      view.scrollLeft = Math.round(centerX * zoom + canvas.offsetLeft - view.clientWidth / 2);
       if (mode === 'window') {
         window.scrollTo({ top: 0, behavior: 'instant' });
       } else if (followY) {
@@ -948,32 +1019,81 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     });
   }
 
-  function bindMapPeriods(scene, { flags, options }, routes, state) {
-    const select = main.querySelector('[data-map-period]');
+  function bindMapPeriods(scene, options, routes, state) {
+    const dropdown = main.querySelector('.atlas-period-dropdown');
+    if (!dropdown) return;
+    const summary = dropdown.querySelector('summary');
+    const value = dropdown.querySelector('.atlas-period-value');
+    const menu = dropdown.querySelector('.atlas-period-options');
+    const choices = [...menu.querySelectorAll('[data-map-period]')];
+    let current = choices.findIndex(choice => choice.hasAttribute('aria-current'));
     const markers = main.querySelector('.atlas-markers');
-    select?.addEventListener('change', async () => {
-      const { enabled } = options[select.selectedIndex];
-      const next = new Set([...mapFlags].filter(flag => !flags.includes(flag)).concat(enabled));
-      mapFlags = next;
-      try { sessionStorage.setItem(mapPeriodKey, JSON.stringify([...next])); } catch { /* Optional preference storage. */ }
-      const image = mapImage(scene, next);
+    dropdown.closest('.atlas').addEventListener('click', ({ target }) => {
+      if (!dropdown.contains(target)) dropdown.open = false;
+    });
+    dropdown.addEventListener('focusout', ({ relatedTarget }) => {
+      if (relatedTarget && !dropdown.contains(relatedTarget)) dropdown.open = false;
+    });
+    dropdown.addEventListener('toggle', () => {
+      if (!dropdown.open) return;
+      const { top, bottom, right } = summary.getBoundingClientRect();
+      const below = window.innerHeight - bottom;
+      const above = below < Math.min(menu.scrollHeight + 8, 160) && top > below;
+      dropdown.toggleAttribute('data-above', above);
+      menu.style.setProperty('--atlas-period-menu-height', `${Math.max(64, (above ? top : below) - 12)}px`);
+      const left = right - menu.offsetWidth;
+      menu.style.translate = `${Math.max(8 - left, 0) - Math.max(right - window.innerWidth + 8, 0)}px`;
+      const activeChoice = menu.contains(document.activeElement) ? document.activeElement : choices[current];
+      menu.scrollTop = activeChoice.offsetTop - (menu.clientHeight - activeChoice.offsetHeight) / 2;
+    });
+    dropdown.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && dropdown.open) {
+        event.stopPropagation();
+        dropdown.open = false;
+        summary.focus({ preventScroll: true });
+      }
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      dropdown.open = true;
+      let next = choices.indexOf(document.activeElement);
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = choices.length - 1;
+      else if (next === -1) next = current;
+      else next += event.key === 'ArrowDown' ? 1 : -1;
+      choices[(next + choices.length) % choices.length].focus();
+    });
+    menu.addEventListener('click', async ({ target }) => {
+      const index = Number(target.closest('[data-map-period]')?.dataset.mapPeriod);
+      if (!Number.isInteger(index)) return;
+      dropdown.open = false;
+      summary.focus({ preventScroll: true });
+      if (index === current) return;
+      choices[current].removeAttribute('aria-current');
+      choices[index].setAttribute('aria-current', 'true');
+      current = index;
+      const { label, range, flags } = options[index];
+      mapMoment = label;
+      value.textContent = range;
+      try { sessionStorage.setItem(mapMomentKey, label); } catch { /* Optional preference storage. */ }
+      const image = mapImage(scene, flags);
       if (image === state.background) {
-        const updated = atlasMarkers(scene, routes, next);
+        const updated = atlasMarkers(scene, routes, flags);
         if (markers && state.html !== updated.html) markers.innerHTML = updated.html;
         Object.assign(state, updated);
+        if (mapZoom === 'window') refreshAtlasWidth?.();
         return;
       }
       await preloadMap(image);
-      if (!select.isConnected || next !== mapFlags) return;
+      if (!dropdown.isConnected || label !== mapMoment) return;
       const scroll = { left: main.querySelector('.atlas-viewport')?.scrollLeft || 0, top: window.scrollY };
-      const focused = select === document.activeElement;
+      const focused = dropdown.contains(document.activeElement);
       atlasDetail(scene);
       if (mapZoom !== 'window') {
         const view = main.querySelector('.atlas-viewport');
         if (view) view.scrollLeft = scroll.left;
         window.scrollTo({ top: scroll.top, behavior: 'instant' });
       }
-      if (focused) main.querySelector('[data-map-period]')?.focus({ preventScroll: true });
+      if (focused) main.querySelector('.atlas-period-field')?.focus({ preventScroll: true });
     });
   }
 
@@ -982,11 +1102,13 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const periods = scenePeriods(scene);
     main.classList.add('content--atlas');
     const routes = mapRoutes(scene);
-    const background = mapImage(scene, mapFlags);
-    const state = { ...atlasMarkers(scene, routes, mapFlags), background };
+    const flags = currentMapFlags();
+    const background = mapImage(scene, flags);
+    const state = { ...atlasMarkers(scene, routes, flags), background };
     const graphic = atlasGraphic({ ...scene, image: background }, state.html);
     const encounters = mapEncounters(scene);
-    main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}">
+    const hiddenLayers = mapLayers.filter(([id]) => hiddenMapLayers.has(id)).map(([id]) => `data-hide-${id}`).join(' ');
+    main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}" ${hiddenLayers}>
       <header class="atlas-heading">
         <h1>${h(titleOf(scene))}</h1>
         <div class="atlas-controls">
@@ -1001,7 +1123,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
           ${encounters ? '<button type="button" class="button" data-map-encounters aria-haspopup="dialog" aria-controls="map-encounters">隨機遇敵</button>' : ''}
         </div>
       </header>
-      ${graphic ? graphic.html : notice('這個場景沒有地圖畫面。')}
+      ${graphic ? `<div class="atlas-map-frame">${graphic.html}${mapLayerControls()}</div>` : notice('這個場景沒有地圖畫面。')}
       ${encounters}
       ${routes.some(route => routeChoices(route).length > 1) ? `<dialog class="atlas-destinations" id="atlas-destinations" aria-labelledby="atlas-destination-title">
         <form method="dialog"><h2 id="atlas-destination-title">選擇前往地點</h2><button type="submit" class="close-button" aria-label="關閉">✕</button></form>
@@ -1015,6 +1137,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     if (encounters) bindMapDialog(main.querySelector('[data-map-encounters]'), main.querySelector('#map-encounters'));
     if (graphic) {
       const markers = main.querySelector('.atlas-markers');
+      bindMapLayers(main.querySelector('.atlas'));
       bindMapConversations(markers, state);
       bindRouteChoices(routes, markers);
       bindAtlas(scene, graphic, routes);
@@ -1065,7 +1188,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const scene = category === 'maps' ? (id ? sceneIndex.get(String(id)) : campus) : null;
     if (scene) {
       try {
-        const sceneReady = Promise.resolve(loadSceneSprites(scene.id)).then(() => preloadMap(mapImage(scene, mapFlags)));
+        const sceneReady = Promise.resolve(loadSceneSprites(scene.id)).then(() => preloadMap(mapImage(scene, currentMapFlags())));
         await Promise.all([sceneReady, window.loadSchoolForegrounds(scene.id, loadScript)]);
       } catch {
         return false;
