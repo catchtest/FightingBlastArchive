@@ -139,7 +139,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     <header class="story-toolbar">
       <span class="story-select"><select data-chapter aria-label="章節">${[...days].map(([day, entries]) =>
         `<optgroup label="${h(day)}">${entries.map(chapter =>
-          `<option value="${h(chapter.id)}">${h(chapter.title)}</option>`).join('')}</optgroup>`).join('')}</select></span>
+          `<option value="${h(chapter.id)}">${h(chapter.id)} ${h(chapter.title)}</option>`).join('')}</optgroup>`).join('')}</select></span>
       <span class="story-select"><select data-speed aria-label="播放速度">
         <option value="1">1x</option><option value="2">2x</option><option value="3">3x</option>
         <option value="instant">瞬間</option>

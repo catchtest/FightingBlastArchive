@@ -100,10 +100,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     '女': '<circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/>',
     '無': '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>'
   };
-  function symbolIcon(path, kind) {
-    return path ? `<svg class="inline-symbol ${kind}-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>` : '';
-  }
-  const genderIcon = name => symbolIcon(genderPaths[name], 'gender');
+  const genderIcon = name => genderPaths[name]
+    ? `<svg class="inline-symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${genderPaths[name]}</svg>`
+    : '';
   const genderLabel = name => `<span class="icon-label" data-gender="${h(name)}">${genderIcon(name)}<span>${h(name)}</span></span>`;
   function itemUseLabel(value) {
     if (['補血', '補TP', '全回復', '回復', '輔助'].includes(value)) return '治療';
@@ -662,14 +661,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     }
     return options.map((option, index) => {
       const next = options[index + 1];
-      const until = next ? `${next.label}前` : end;
-      return { ...option, until, range: `${option.label} ～ ${until}` };
+      const until = next ? `${next.point}前` : end;
+      return { ...option, until, range: `${option.point} ～ ${until}` };
     });
   }
 
   function periodPoint(label, prefix = '') {
-    const dayEnd = label.indexOf('・') + 1;
-    return `<span>${h(prefix + label.slice(0, dayEnd))}</span><wbr><span>${h(label.slice(dayEnd))}</span>`;
+    const chapterEnd = label.indexOf(' ') + 1;
+    return `<span>${h(prefix + label.slice(0, chapterEnd))}</span><wbr><span>${h(label.slice(chapterEnd))}</span>`;
   }
 
   function periodSelect(options) {
@@ -683,9 +682,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
           <span class="atlas-period-caret" aria-hidden="true">▾</span>
         </summary>
         <div class="atlas-period-options" role="group" aria-labelledby="atlas-period-title">
-          ${options.map(({ label, until, range }, index) => `<button type="button" class="atlas-period-option" data-map-period="${index}"
+          ${options.map(({ point, until, range }, index) => `<button type="button" class="atlas-period-option" data-map-period="${index}"
             aria-label="${h(range)}"${index === current ? ' aria-current="true"' : ''}>
-            <span>${periodPoint(label)}</span><span>${periodPoint(until, '～ ')}</span></button>`).join('')}
+            <span>${periodPoint(point)}</span><span>${periodPoint(until, '～ ')}</span></button>`).join('')}
         </div>
       </details></div>`;
   }
@@ -835,32 +834,20 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const mapLayers = [['people', '人物'], ['events', '事件與道具'], ['exits', '出入口'], ['blocking', '人物擋路格']];
 
   function mapLayerControls() {
-    return `<details class="atlas-layers">
-      <summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>圖層</summary>
-      <div class="atlas-layer-panel" role="group" aria-label="地圖圖層">
-        ${mapLayers.map(([id, label]) => `<label><input type="checkbox" value="${id}"${hiddenMapLayers.has(id) ? '' : ' checked'}>
-          ${label}${id === 'blocking' ? '<span class="atlas-blocking-key" aria-hidden="true"></span>' : ''}</label>`).join('')}
-      </div>
-    </details>`;
+    return `<fieldset class="atlas-layer-panel"><legend>圖層</legend>
+      ${mapLayers.map(([id, label]) => `<label><input type="checkbox" value="${id}"${hiddenMapLayers.has(id) ? '' : ' checked'}>
+        ${label}${id === 'blocking' ? '<span class="atlas-blocking-key" aria-hidden="true"></span>' : ''}</label>`).join('')}
+    </fieldset>`;
   }
 
   function bindMapLayers(atlas) {
-    const layers = atlas.querySelector('.atlas-layers');
+    const layers = atlas.querySelector('.atlas-layer-panel');
     layers.addEventListener('change', ({ target }) => {
       const { value, checked } = target;
       if (checked) hiddenMapLayers.delete(value);
       else hiddenMapLayers.add(value);
       atlas.toggleAttribute(`data-hide-${value}`, !checked);
       try { sessionStorage.setItem(mapLayerKey, JSON.stringify([...hiddenMapLayers])); } catch { /* Optional preference storage. */ }
-    });
-    atlas.addEventListener('click', ({ target }) => {
-      if (!layers.contains(target)) layers.open = false;
-    });
-    layers.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !layers.open) return;
-      event.stopPropagation();
-      layers.open = false;
-      layers.querySelector('summary').focus();
     });
   }
 
@@ -1111,7 +1098,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}" ${hiddenLayers}>
       <header class="atlas-heading">
         <h1>${h(titleOf(scene))}</h1>
-        <div class="atlas-controls">
+        <div class="atlas-controls" role="group" aria-label="地圖檢視">
           ${mapPicker(scene)}
           ${periodSelect(periods)}
           ${graphic ? `<label><span class="atlas-control-label">縮放</span>
@@ -1121,9 +1108,10 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
             </select>
           </label>` : ''}
           ${encounters ? '<button type="button" class="button" data-map-encounters aria-haspopup="dialog" aria-controls="map-encounters">隨機遇敵</button>' : ''}
+          ${graphic ? mapLayerControls() : ''}
         </div>
       </header>
-      ${graphic ? `<div class="atlas-map-frame">${graphic.html}${mapLayerControls()}</div>` : notice('這個場景沒有地圖畫面。')}
+      ${graphic ? graphic.html : notice('這個場景沒有地圖畫面。')}
       ${encounters}
       ${routes.some(route => routeChoices(route).length > 1) ? `<dialog class="atlas-destinations" id="atlas-destinations" aria-labelledby="atlas-destination-title">
         <form method="dialog"><h2 id="atlas-destination-title">選擇前往地點</h2><button type="submit" class="close-button" aria-label="關閉">✕</button></form>
