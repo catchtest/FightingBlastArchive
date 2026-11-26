@@ -70,6 +70,7 @@
     const mute = control('mute');
     const volume = control('volume');
     const volumeKey = `school-music-volume:${new URL(document.baseURI).pathname}`;
+    const sound = window.schoolMusicSound;
     let selected = -1;
     let playRequest = 0;
     let shuffle = [];
@@ -196,11 +197,14 @@
       audio.currentTime = seek.valueAsNumber;
       updateProgress();
     });
-    mute.addEventListener('click', () => {
-      audio.muted = !audio.muted;
+    function updateMute() {
+      audio.muted = !sound.enabled;
       mute.setAttribute('aria-pressed', String(!audio.muted));
       mute.title = audio.muted ? '解除靜音' : '靜音';
-    });
+    }
+    updateMute();
+    sound.listen(updateMute);
+    mute.addEventListener('click', () => sound.setEnabled(!sound.enabled));
     volume.addEventListener('input', () => {
       audio.volume = volume.valueAsNumber;
       try { localStorage.setItem(volumeKey, volume.value); } catch {}

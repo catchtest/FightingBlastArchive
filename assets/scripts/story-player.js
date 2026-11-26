@@ -22,6 +22,24 @@ function shotNumbers(steps, last) {
   return new Set([last, ...steps.flatMap(([from, to]) => [from, to])]);
 }
 
+function storyTimeline(frame) {
+  const script = frame.stage[1];
+  if (!frame.movies) return script;
+  const steps = [];
+  let start = 0;
+  for (const [index, path, replaces] of frame.movies) {
+    steps.push(...script.slice(start, index));
+    steps.push([null, null, replaces ? script[index][2] : 0, path]);
+    start = index + Number(replaces);
+  }
+  steps.push(...script.slice(start));
+  return steps;
+}
+
+function storySceneSteps(steps) {
+  return steps.filter(step => !step[3]);
+}
+
 function loadStoryForegrounds(steps, last, stage, loadScript) {
   const scenes = new Set([...shotNumbers(steps, last)].map(number => stage.shots[number][0]));
   return Promise.all([...scenes].map(scene => window.loadSchoolForegrounds(scene, loadScript)));
@@ -99,17 +117,18 @@ window.prepareSchoolStory = async function (id, position, progress, loadScript) 
   const stage = useSaved ? saved : await loadChapter(chapterId);
   const requested = useSaved ? progress.frame : chapterId === id ? parseStoryIndex(position.frame) : null;
   const resume = Boolean(stage.frames[requested]);
+  const resumeDialogue = useSaved || (resume && parseStoryIndex(position.page) !== null);
   const first = resume ? requested : 0;
-  let offset = stage.frames.findIndex((frame, index) => index >= first && frame.kind !== 'battle');
-  if (offset < 0) offset = stage.frames.findIndex(frame => frame.kind !== 'battle');
+  let offset = stage.frames.findIndex((frame, index) => index >= first && isPlayableStoryFrame(frame));
+  if (offset < 0) offset = stage.frames.findIndex(isPlayableStoryFrame);
   const page = resume && offset === first ? parseStoryIndex((useSaved ? progress : position).page) ?? 0 : 0;
   const frame = stage.frames[offset];
-  const [last, steps] = frame.stage;
+  const [last] = frame.stage;
   const images = new Map();
-  const sequence = resume ? [] : steps;
+  const sequence = resume ? [] : storySceneSteps(storyTimeline(frame));
   await loadStoryForegrounds(sequence, last, stage, loadScript);
   await Promise.all([...storyFrameImages(frame, sequence, last, stage, maps)].map(path => loadStoryImage(images, path)));
-  return { images, stage, chapters, maps, chapterIndex, offset, page, resume, loadChapter, loadScript };
+  return { images, stage, chapters, maps, chapterIndex, offset, page, resume, resumeDialogue, loadChapter, loadScript };
 };
 
 function parseStoryIndex(value) {
@@ -118,13 +137,113 @@ function parseStoryIndex(value) {
   return Number.isSafeInteger(index) && index >= 0 ? index : null;
 }
 
+function isPlayableStoryFrame(frame) {
+  return frame.kind !== 'battle' || Boolean(frame.movies?.length);
+}
+
 function playableStoryFrames(frames) {
-  return frames.flatMap((frame, offset) => frame.kind === 'battle' ? [] : [{ frame, offset }]);
+  return frames.flatMap((frame, offset) => isPlayableStoryFrame(frame) ? [{ frame, offset }] : []);
+}
+
+function createStoryMoviePlayer(overlay) {
+  const video = overlay.querySelector('video');
+  const skip = overlay.querySelector('[data-skip-movie]');
+  const play = overlay.querySelector('[data-play-movie]');
+  const message = overlay.querySelector('[role="status"]');
+  const holdDuration = 1000;
+  overlay.style.setProperty('--movie-hold-duration', `${holdDuration}ms`);
+  let events;
+  let holdTimer;
+  let pointer;
+
+  function cancelHold() {
+    clearTimeout(holdTimer);
+    holdTimer = undefined;
+    pointer = undefined;
+    skip.removeAttribute('data-holding');
+  }
+
+  function stop() {
+    if (!events) return;
+    events.abort();
+    events = undefined;
+    cancelHold();
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    overlay.hidden = true;
+  }
+
+  return {
+    get active() { return Boolean(events); },
+    setMuted(muted) {
+      video.muted = muted;
+      if (events && !play.hidden) play.click();
+    },
+    stop,
+    start(src, resume) {
+      events = new AbortController();
+      const { signal } = events;
+      const finish = () => {
+        stop();
+        resume();
+      };
+      const hold = () => {
+        if (holdTimer !== undefined) return;
+        skip.setAttribute('data-holding', '');
+        holdTimer = setTimeout(finish, holdDuration);
+      };
+      const fail = () => {
+        play.hidden = true;
+        message.textContent = '無法播放影片。';
+      };
+      const playVideo = () => {
+        video.play().then(() => {
+          if (!signal.aborted) play.hidden = true;
+        }).catch(error => {
+          if (signal.aborted) return;
+          if (error.name === 'NotAllowedError') play.hidden = false;
+          else fail();
+        });
+      };
+      video.addEventListener('ended', finish, { signal });
+      video.addEventListener('error', fail, { signal });
+      play.addEventListener('click', playVideo, { signal });
+      overlay.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || holdTimer !== undefined || play.contains(event.target)) return;
+        pointer = event.pointerId;
+        overlay.setPointerCapture(pointer);
+        hold();
+      }, { signal });
+      for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        overlay.addEventListener(name, event => {
+          if (pointer === event.pointerId) cancelHold();
+        }, { signal });
+      }
+      skip.addEventListener('keydown', event => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        if (!event.repeat) hold();
+      }, { signal });
+      skip.addEventListener('keyup', event => {
+        if ((event.key === ' ' || event.key === 'Enter') && pointer === undefined) cancelHold();
+      }, { signal });
+      skip.addEventListener('blur', () => {
+        if (pointer === undefined) cancelHold();
+      }, { signal });
+      window.addEventListener('blur', cancelHold, { signal });
+      message.textContent = '';
+      play.hidden = true;
+      overlay.hidden = false;
+      video.src = src;
+      playVideo();
+    },
+  };
 }
 
 window.renderSchoolStory = function ({ main, close, prepared }) {
   const { h, img: portrait } = window.createSchoolImages(window.SCHOOL_SPRITES);
-  const { images, chapters, maps, offset, page, resume, loadChapter, loadScript } = prepared;
+  const { images, chapters, maps, offset, page, resume, resumeDialogue, loadChapter, loadScript } = prepared;
   let { stage, chapterIndex } = prepared;
   let playlist = playableStoryFrames(stage.frames);
   const days = new Map();
@@ -155,6 +274,14 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
           <div class="story-light" aria-hidden="true" hidden></div>
         </div>
         <p class="story-end" hidden>THE END</p>
+        <div class="story-movie" hidden>
+          <video playsinline preload="none" aria-label="原版劇情影片"></video>
+          <button class="button story-movie-play" type="button" data-play-movie hidden>播放影片</button>
+          <div class="story-movie-controls">
+            <p role="status"></p>
+            <button class="button story-movie-skip" type="button" data-skip-movie>按住 1 秒略過</button>
+          </div>
+        </div>
       </div>
     </div>
     <dialog class="story-close-dialog" aria-labelledby="story-close-title">
@@ -183,6 +310,8 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   const speed = player.querySelector('[data-speed]');
   const audio = player.querySelector('audio');
   const musicButton = player.querySelector('[data-story-music]');
+  const sound = window.schoolMusicSound;
+  const movie = createStoryMoviePlayer(screen.querySelector('.story-movie'));
   const talk = window.createSchoolTalk(screen, portrait, () => step(1));
   const abort = new AbortController();
   const spriteClips = clips => Object.fromEntries(Object.entries(clips).map(([id, clip]) =>
@@ -196,41 +325,34 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   let revision = 0;
   let animation = 0;
   let shown = false;
+  let fastForward = false;
+  let ignoreMovieClick = false;
   let toolbarTimer;
   let cue;
-  let musicRequest = 0;
-  let musicEnabled = readStoryPreference('music') !== 'off';
 
   function updateMusicButton() {
-    musicButton.setAttribute('aria-pressed', String(musicEnabled));
-    musicButton.title = musicEnabled ? '關閉劇情音樂' : '開啟劇情音樂';
+    const enabled = sound.enabled;
+    musicButton.setAttribute('aria-pressed', String(enabled));
+    musicButton.title = enabled ? '關閉劇情音樂' : '開啟劇情音樂';
+    audio.muted = !enabled || movie.active;
+    movie.setMuted(!enabled);
   }
 
   function unloadMusic() {
     if (!audio.hasAttribute('src')) return;
-    ++musicRequest;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
   }
 
   function syncMusic(next) {
-    if (cue?.[2] !== next?.[2] || !next || !musicEnabled) unloadMusic();
+    if (cue?.[2] !== next?.[2] || !next) unloadMusic();
     cue = next;
-    if (!cue || !musicEnabled) return;
+    if (!cue || movie.active) return;
     const [track, loop] = cue;
     audio.loop = loop;
     if (!audio.hasAttribute('src')) audio.src = `assets/audio/track-${String(track).padStart(2, '0')}.m4a`;
-    if (audio.paused && !audio.ended) {
-      const request = ++musicRequest;
-      audio.play().catch(error => {
-        if (request === musicRequest && error.name === 'NotAllowedError') {
-          musicEnabled = false;
-          updateMusicButton();
-          unloadMusic();
-        }
-      });
-    }
+    if (audio.paused && !audio.ended) audio.play().catch(() => {});
   }
 
   function revealToolbar() {
@@ -453,22 +575,25 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     try { history.replaceState({ ...history.state, storyPosition: position }, ''); } catch {}
   }
 
-  async function seek(target, replay = true, backwards = false, startPage = 0) {
+  async function seek(target, replay = true, backwards = false, startPage = 0, atDialogue = false) {
     const request = ++revision;
     cancelAnimationFrame(animation);
+    movie.stop();
+    updateMusicButton();
     status.hidden = true;
     index = Math.max(0, Math.min(playlist.length - 1, target));
     const { frame } = playlist[index];
-    syncMusic(frame.music);
-    const [last, script] = frame.stage;
-    const steps = replay && speed.value !== 'instant' ? script : [];
+    if (frame.kind !== 'battle') syncMusic(frame.music);
+    const [last] = frame.stage;
+    const steps = backwards || atDialogue ? [] : storyTimeline(frame);
+    fastForward = !replay || speed.value === 'instant';
     const autoTicks = backwards ? 0 : frame.autoTicks;
     picker.value = chapters[chapterIndex].id;
     ending.hidden = true;
     talk.show(null);
     shown = false;
     try {
-      await prepare(frame, steps, last, request);
+      await prepare(frame, fastForward ? [] : storySceneSteps(steps), last, request);
     } catch (error) {
       if (request !== revision) return;
       console.error(error);
@@ -484,22 +609,45 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
       if (request !== revision) return;
       if (stamp !== undefined && speed.value !== 'instant') elapsed += (now - stamp) * Number(speed.value) / 33;
       stamp = now;
+      while (steps[current]) {
+        const [, , duration, path] = steps[current];
+        if (path) {
+          audio.pause();
+          movie.start(path, () => {
+            updateMusicButton();
+            syncMusic(cue);
+            completed += duration;
+            current += 1;
+            elapsed = completed;
+            stamp = undefined;
+            lastTick = -1;
+            animation = requestAnimationFrame(draw);
+          });
+          updateMusicButton();
+          return;
+        }
+        if (!fastForward && speed.value !== 'instant' && elapsed < completed + duration) break;
+        completed += duration;
+        current += 1;
+      }
+      elapsed = Math.max(elapsed, completed);
       const tick = Math.floor(elapsed);
       if (tick === lastTick && speed.value !== 'instant') {
         animation = requestAnimationFrame(draw);
         return;
       }
       lastTick = tick;
-      while (steps[current] && tick >= completed + steps[current][2]) {
-        completed += steps[current][2];
-        current += 1;
-      }
       if (speed.value !== 'instant' && steps[current]) {
         const [from, to, duration] = steps[current];
         const local = tick - completed;
         paint(stage.shots[from], stage.shots[to], local / duration, stage.shots[from][5] + local);
       } else {
         if (!shown) {
+          if (frame.kind === 'battle') {
+            shown = true;
+            step(backwards ? -1 : 1);
+            return;
+          }
           ending.hidden = frame.kind !== 'end';
           if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards, startPage);
           savePosition();
@@ -536,6 +684,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     }
     const request = ++revision;
     cancelAnimationFrame(animation);
+    movie.stop();
     status.hidden = true;
     const chapter = chapters[target];
     try {
@@ -556,8 +705,9 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   }
 
   function step(direction) {
+    if (movie.active) return;
     if (!shown && direction > 0) {
-      seek(index, false);
+      fastForward = true;
       return;
     }
     if (shown && talk.turn(direction, speed.value === 'instant')) {
@@ -573,24 +723,27 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
 
   picker.addEventListener('change', () => selectChapter(chapters.findIndex(chapter => chapter.id === picker.value)));
   speed.addEventListener('change', () => {
-    if (speed.value === 'instant' && !shown) seek(index, false);
+    if (speed.value === 'instant' && !shown) fastForward = true;
   });
   updateMusicButton();
-  musicButton.addEventListener('click', () => {
-    musicEnabled = !musicEnabled;
-    saveStoryPreference('music', musicEnabled ? 'on' : 'off');
+  sound.listen(() => {
     updateMusicButton();
     syncMusic(cue);
-  });
+  }, { signal: abort.signal });
+  musicButton.addEventListener('click', () => sound.setEnabled(!sound.enabled));
   player.querySelector('[data-close]').addEventListener('click', close);
-  screen.addEventListener('click', () => step(1));
+  screen.addEventListener('pointerdown', () => { ignoreMovieClick = movie.active; });
+  screen.addEventListener('click', () => {
+    if (!ignoreMovieClick) step(1);
+    ignoreMovieClick = false;
+  });
   player.addEventListener('pointermove', revealToolbar);
   player.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch') revealToolbar();
   });
   player.addEventListener('contextmenu', event => {
     event.preventDefault();
-    if (closeDialog.open) return;
+    if (closeDialog.open || movie.active) return;
     closeDialog.returnValue = '';
     closeDialog.showModal();
   });
@@ -619,11 +772,12 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   resize.observe(screen);
   window.addEventListener('archive:navigate', () => {
     revision += 1;
+    movie.stop();
     syncMusic(undefined);
     cancelAnimationFrame(animation);
     clearTimeout(toolbarTimer);
     resize.disconnect();
     abort.abort();
   }, { once: true });
-  seek(first, !resume, false, page);
+  seek(first, !resume, false, page, resumeDialogue);
 };

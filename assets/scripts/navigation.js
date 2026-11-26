@@ -66,6 +66,27 @@
   base.href = archiveRoot.href;
   history.scrollRestoration = 'manual';
 
+  const soundKey = `school-story-music:${archiveRoot.pathname}`;
+  const sound = new EventTarget();
+  function readSound() {
+    try { return localStorage.getItem(soundKey) !== 'off'; } catch { return true; }
+  }
+  let soundEnabled = readSound();
+  window.schoolMusicSound = {
+    get enabled() { return soundEnabled; },
+    setEnabled(value) {
+      soundEnabled = value;
+      try { localStorage.setItem(soundKey, value ? 'on' : 'off'); } catch {}
+      sound.dispatchEvent(new Event('change'));
+    },
+    listen(update, options) { sound.addEventListener('change', update, options); },
+  };
+  window.addEventListener('storage', event => {
+    if (event.key !== soundKey && event.key !== null) return;
+    soundEnabled = readSound();
+    sound.dispatchEvent(new Event('change'));
+  });
+
   const hasId = id => id !== null && id !== undefined && id !== '';
   const directoryPath = pathname => pathname.replace(/\/index\.html?$/, '/');
 

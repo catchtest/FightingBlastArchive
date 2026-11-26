@@ -1410,6 +1410,45 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   letter-spacing: .16em;
 }
 .story-end:not([hidden]) { display: grid; }
+.story-movie {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #000;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.story-movie video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.story-movie-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.story-movie-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.story-movie-controls p { margin: 0; text-shadow: 0 1px 4px #000; }
+.story-movie-skip { position: relative; overflow: hidden; isolation: isolate; }
+.story-movie-skip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #acd28e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.story-movie-skip[data-holding]::after {
+  transform: scaleX(1);
+  transition: transform var(--movie-hold-duration) linear;
+}
 
 .save-editor {
   max-width: 1000px;
