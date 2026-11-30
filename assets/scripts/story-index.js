@@ -19,6 +19,7 @@ window.mountSchoolStoryIndex = function (main) {
   const target = new URL(chapter.href);
   target.searchParams.set('frame', saved.frame);
   target.searchParams.set('page', Number.isInteger(saved.page) && saved.page > 0 ? saved.page : 0);
+  if (saved.timeline) target.searchParams.set('timeline', saved.timeline);
   const resume = document.createElement('a');
   resume.className = 'button story-resume';
   resume.href = target.href;

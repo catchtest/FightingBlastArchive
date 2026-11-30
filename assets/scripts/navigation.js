@@ -104,7 +104,8 @@
     const search = section === 'home' && target.searchParams.has('search');
     return { section, category: search ? 'search' : section,
       id: target.searchParams.get(search ? 'search' : 'id'),
-      frame: target.searchParams.get('frame'), page: target.searchParams.get('page') };
+      frame: target.searchParams.get('frame'), page: target.searchParams.get('page'),
+      timeline: target.searchParams.get('timeline') };
   }
 
   function scriptList(doc, id) {

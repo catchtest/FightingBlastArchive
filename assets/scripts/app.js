@@ -1,8 +1,24 @@
 'use strict';
 
+function unpackCatalogRecords(catalog) {
+  const columns = catalog.recordColumns;
+  if (!columns) return;
+  const unpack = ([index, ...values]) =>
+    Object.fromEntries(columns[index].map((key, i) => [key, values[i]]));
+  for (const section of ['scenes', 'people', 'enemies', 'combatRecords', 'items', 'skills']) {
+    catalog[section] = catalog[section].map(row => {
+      const record = unpack(row);
+      if (record.fields) record.fields = unpack(record.fields);
+      return record;
+    });
+  }
+  delete catalog.recordColumns;
+}
+
 window.createArchiveReader = function ({ main, href, navigateArchive, loadScript }) {
 
   const archive = window.ARCHIVE;
+  unpackCatalogRecords(archive);
   const spriteData = window.SCHOOL_SPRITES || {};
   const { h, local, sheetFor, sprite, img } = window.createSchoolImages(spriteData);
   const sceneSprites = window.SCHOOL_SCENES = Object.create(null);
@@ -10,14 +26,14 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const sceneLoads = new Map();
   const topics = ['maps', 'characters', 'enemies', 'items', 'skills', 'gallery'].map(key => {
     const anchor = document.querySelector(`#navigation [data-page-link="${key}"]`);
-    return { key, name: anchor.textContent.trim(), icon: anchor.querySelector('svg').innerHTML };
+    return { key, name: anchor.textContent.trim() };
   });
   const byTopic = new Map(topics.map(topic => [topic.key, topic]));
   const list = value => Array.isArray(value) ? value : [];
   const defined = value => value !== null && value !== undefined && value !== '';
   const skillPower = value => !defined(value) || Number(value) === 0 ? '—' : value;
   const skillSideLabel = value => value?.replace('技能', '特技');
-  const recordIcon = (section, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${byTopic.get(section).icon}</svg>`;
+  const recordIcon = (section, size) => `<span class="record-icon" data-page-link="${section}" style="--icon-size:${size}px" aria-hidden="true"></span>`;
   const link = (section, id, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${href(section, id)}">${h(label)}</a>`;
   const notice = message => `<p class="notice">${h(message)}</p>`;
   const titleOf = record => record?.title || record?.displayName || record?.label || record?.name || '未命名';
@@ -1144,6 +1160,11 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   async function loadDetail(section, id, record) {
     const key = String(id);
+    if (record?.detailPreset !== undefined) {
+      Object.assign(record, archive.detailPresets[record.detailPreset]);
+      delete record.detailPreset;
+      return;
+    }
     if (!record || !detailIds[section]?.has(key)) return;
     const name = `${section}/${key}`;
     const records = window.SCHOOL_DETAILS ??= Object.create(null);

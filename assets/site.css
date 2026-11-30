@@ -369,7 +369,7 @@ html:has(.map-encounters[open]) { overflow: hidden; }
   padding-left: .5em;
   overflow: hidden;
   overscroll-behavior: contain;
-  white-space: pre-line;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .school-talk-text p[data-leading-quote="true"] { text-indent: -.5em; }
@@ -845,7 +845,39 @@ body:has(.record-shell) { background: #ece8dc; }
 .home-directory { display: flex; flex-wrap: wrap; margin-block: 24px; border-block: 1px solid var(--line); }
 .home-directory a { display:flex; flex:1; align-items:center; gap:8px; padding:18px 10px; text-decoration:none; min-width:126px; }
 .home-directory a:hover { background: var(--card); }
-:is(.nav-link, .home-directory, .record-visual, .record-row-visual) svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+/* One strip holds the shared 24×24 navigation icons, including for offline pages. */
+.nav-link:not([data-page-link="home"])::after, .home-directory [data-page-link]::before, .record-icon {
+  content: "";
+  order: -1;
+  width: var(--icon-size, 16px);
+  height: var(--icon-size, 16px);
+  background-color: currentColor;
+  mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'>\
+    <g transform='translate(0)'><path d='M9 6h11 M9 12h11 M9 18h11 M4 6h1 M4 12h1 M4 18h1'/></g>\
+    <g transform='translate(24)'><path d='M4 4h16v16H4z M10 8l6 4-6 4z'/></g>\
+    <g transform='translate(48)'><path d='m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15'/></g>\
+    <g transform='translate(72)'><circle cx='12' cy='8' r='3.4'/><path d='M5 21v-2a7 7 0 0 1 14 0v2Z'/></g>\
+    <g transform='translate(96)'><path d='m5 4 14 14 M4 8V4h4 M16 20l4-4 M19 4 5 18 M20 8V4h-4 M8 20l-4-4'/></g>\
+    <g transform='translate(120)'><path d='M4 7h16v13H4z M8 7V4h8v3 M4 12h16 M10 12v3h4v-3'/></g>\
+    <g transform='translate(144)'><path d='m13 2-9 12h7l-1 8 10-12h-7z'/></g>\
+    <g transform='translate(168)'><rect x='3' y='3' width='18' height='18' rx='1'/><circle cx='8' cy='8' r='2'/><path d='m3 17 6-5 4 3 4-6 4 5'/></g>\
+    <g transform='translate(192)'><path d='M9 18V6l11-3v12 M9 10l11-3'/><ellipse cx='6' cy='18' rx='3' ry='2'/><ellipse cx='17' cy='15' rx='3' ry='2'/></g>\
+    <g transform='translate(216)'><path d='M4 4h13l3 3v13H4z M8 4v6h8V4 M8 20v-6h8v6'/></g></svg>");
+  mask-size: 1000% 100%;
+  mask-position: calc(var(--icon-column) * 100% / 9) center;
+  mask-repeat: no-repeat;
+}
+.home-directory { --icon-size: 24px; }
+[data-page-link="walkthrough"] { --icon-column: 0; }
+[data-page-link="story"] { --icon-column: 1; }
+[data-page-link="maps"] { --icon-column: 2; }
+[data-page-link="characters"] { --icon-column: 3; }
+[data-page-link="enemies"] { --icon-column: 4; }
+[data-page-link="items"] { --icon-column: 5; }
+[data-page-link="skills"] { --icon-column: 6; }
+[data-page-link="gallery"] { --icon-column: 7; }
+[data-page-link="music"] { --icon-column: 8; }
+[data-page-link="save-editor"] { --icon-column: 9; }
 .home-music-note { width: 24px; text-align: center; font-size: 1.35rem; font-weight: 700; }
 .home-party { margin-block: 28px; overflow-x: auto; }
 .home-party .roster-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
@@ -1148,7 +1180,7 @@ a.album-link:is(:hover, :focus-visible) { text-decoration: none; }
   }
   .nav-link:nth-child(6n + 1) { margin-left: 0; }
   .nav-link::before { inset-block-start: -4px; }
-  .nav-link svg { display: none; }
+  .nav-link:not([data-page-link="home"])::after { display: none; }
 }
 
 @media (max-width: 360px) {
@@ -1400,9 +1432,16 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
 .story-screen .school-talk-panel { font-size: clamp(13px, 2.83cqw, 52px); }
 .story-screen .school-talk-speaker { font-size: 1.08em; }
 .story-screen .school-talk-text { line-height: calc(.165 * var(--school-talk-height)); }
-.story-screen .school-talk-caption { bottom: calc(1px - 1px * var(--caption-offset) * var(--sprite-scale, 1)); }
+.story-screen .school-talk-caption { width: 100%; bottom: calc(-.5% * var(--caption-offset)); }
 .school-talk-caption :is(.school-talk-art, .school-talk-next) { visibility: hidden; }
-.school-talk-caption.school-talk-anonymous .school-talk-text { text-align: center; }
+/* The script offsets the native 320×200 caption area and indents in 8px cells. */
+.story-screen .school-talk-caption.school-talk-anonymous .school-talk-panel { height: 18.75cqw; font-size: 4.0625cqw; }
+.story-screen .school-talk-caption.school-talk-anonymous .school-talk-text {
+  inset: .9375cqw 1cqw auto 2.8125cqw;
+  padding: 0;
+  line-height: 4.0625cqw;
+}
+.school-caption-indent { display: inline-block; width: calc(var(--cells) * 2.5cqw); }
 .story-end {
   position: absolute;
   inset: 0;
@@ -1410,6 +1449,12 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   letter-spacing: .16em;
 }
 .story-end:not([hidden]) { display: grid; }
+.story-end-caption {
+  inset: calc(71.5% + var(--caption-offset) * .5%) auto auto calc(2.8125% + var(--caption-indent) * 2.5%);
+  font: calc(13px * var(--story-scale)) / 1 monospace;
+  letter-spacing: 0;
+  word-spacing: 1ch;
+}
 .story-movie {
   position: absolute;
   inset: 0;

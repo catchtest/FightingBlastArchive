@@ -19,6 +19,7 @@ window.createSchoolTalk = function (host, portraitMarkup, next) {
     </div>`;
   host.append(stage);
   const portrait = stage.querySelector('.school-talk-portrait');
+  const panel = stage.querySelector('.school-talk-panel');
   const speaker = stage.querySelector('.school-talk-speaker');
   const text = stage.querySelector('.school-talk-text');
   const lines = text.querySelector('p');
@@ -47,6 +48,7 @@ window.createSchoolTalk = function (host, portraitMarkup, next) {
   return {
     stage, button, resize,
     get page() { return stage.hidden ? 0 : page; },
+    get pageCount() { return stage.hidden ? 1 : lastPage + 1; },
     show(line, toLast = false, startPage = 0) {
       stage.hidden = !line;
       if (!line) return;
@@ -57,7 +59,23 @@ window.createSchoolTalk = function (host, portraitMarkup, next) {
       const markup = line.portrait ? portraitMarkup(line.portrait) : '';
       portrait.hidden = !markup;
       portrait.innerHTML = markup;
-      lines.textContent = line.text || '';
+      panel.hidden = !line.text && Number.isInteger(line.captionOffset);
+      // Original dialogue draws an ASCII underscore as a blank glyph.
+      const displayText = (line.text || '').replaceAll('_', ' ');
+      lines.textContent = displayText;
+      if (line.captionIndent?.length) {
+        lines.replaceChildren();
+        displayText.split('\n').forEach((value, index) => {
+          if (index) lines.append('\n');
+          if (line.captionIndent[index]) {
+            const space = document.createElement('span');
+            space.className = 'school-caption-indent';
+            space.style.setProperty('--cells', line.captionIndent[index]);
+            lines.append(space);
+          }
+          lines.append(value);
+        });
+      }
       lines.dataset.leadingQuote = String(/^[『「]/u.test(lines.textContent));
       page = startPage;
       resize(toLast);

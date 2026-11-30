@@ -51,6 +51,10 @@ function visibleForeground(tiles, left, top, right, bottom) {
 
 function storyFrameImages(frame, steps, last, stage, maps) {
   const paths = new Set(frame.image && !window.schoolMapGrid(frame.image) ? [frame.image] : []);
+  if (frame.portrait) {
+    const rect = window.SCHOOL_SPRITES.images[frame.portrait];
+    paths.add(rect ? window.SCHOOL_SPRITES.sheets[rect[0]].image : frame.portrait);
+  }
   function addBackground(from, to) {
     const path = from[1] || maps[from[0]];
     if (!path) return;
@@ -88,16 +92,56 @@ function loadStoryImage(images, path) {
   return images.get(path).ready;
 }
 
-function unpackStoryChapter(data) {
+function unpackStoryChapter(data, sharedClips = {}) {
   if (!data.actorSets) return data;
-  const { actors, actorSets, views, frameMetadata, clips } = data;
+  const { actorSets, views } = data;
+  let { actors, frameMetadata, clips } = data;
+  let shotEntries;
+  if (data.shotRuns) {
+    actors = actors.map(([slot, clip, x, y, depth, tick = 0, loop = true]) => [slot, clip, x, y, depth, tick, loop]);
+    frameMetadata = frameMetadata.map(([context, speaker, extra]) =>
+      ({ ...data.settings[context], ...data.speakers[speaker], ...extra }));
+    shotEntries = data.shotRuns.flatMap(([first, run]) => {
+      let view = 0, cast = 0, tick = 0;
+      return run.map(([nextView, nextCast, elapsed], index) => {
+        view += nextView;
+        cast += nextCast;
+        tick += elapsed;
+        return [first + index, [view, cast, tick]];
+      });
+    });
+    clips = { ...clips };
+    for (const [, clip] of actors) clips[clip] ??= sharedClips[clip];
+    for (const [id, clip] of Object.entries(clips)) {
+      if (!Array.isArray(clip)) clips[id] = clip.order.map(index => clip.poses[index]);
+    }
+  } else {
+    shotEntries = Object.entries(data.shots);
+  }
   const casts = actorSets.map(cast => cast.map(number => actors[number]));
-  const shots = Object.fromEntries(Object.entries(data.shots).map(([number, [view, cast, tick]]) => {
+  const shots = Object.fromEntries(shotEntries.map(([number, [view, cast, tick]]) => {
     const [scene, image, camera, light] = views[view];
     return [number, [scene, image, camera, casts[cast], light, tick]];
   }));
   const frames = data.frames.map(([text, stage, metadata]) => ({ text, stage, ...frameMetadata[metadata] }));
   return { frames, shots, clips };
+}
+
+// Earlier saved positions counted the archive's ten narration cards and omitted silent portraits.
+const previousNarrationOffsets = {
+  '1-1': [6], '1-5': [18], '2-13': [0], '2-17': [20], '2-19': [73],
+  '3-3': [15, 27, 42, 85], '3-4': [0]
+};
+
+function storyResumeOffset(frames, chapter, position) {
+  const index = parseStoryIndex(position.frame);
+  if (index === null || Number(position.timeline) >= 2 || position.page == null) return index;
+  const narration = previousNarrationOffsets[chapter] || [];
+  const ordinal = index - narration.filter(offset => offset < index).length;
+  let visible = 0;
+  const offset = frames.findIndex(frame => (frame.text || frame.kind === 'art') && visible++ === ordinal);
+  // The airport chapter used to end on a narration card after its last line.
+  return offset < 0 && visible === ordinal && narration.includes(index) ? frames.length - 1 : offset;
 }
 
 window.prepareSchoolStory = async function (id, position, progress, loadScript) {
@@ -106,16 +150,17 @@ window.prepareSchoolStory = async function (id, position, progress, loadScript) 
   async function loadChapter(chapterId) {
     if (!chunks[chapterId]) await loadScript(`assets/data/story/${chapterId}.js`);
     if (!chunks[chapterId]) throw new Error(`Story chapter is missing: ${chapterId}`);
-    return chunks[chapterId] = { ...unpackStoryChapter(chunks[chapterId]), sheets };
+    return chunks[chapterId] = { ...unpackStoryChapter(chunks[chapterId], window.SCHOOL_STORY_INDEX.sharedClips), sheets };
   }
   const savedIndex = Number.isSafeInteger(progress?.frame)
     ? chapters.findIndex(entry => entry.id === progress.chapter) : -1;
   const saved = savedIndex >= 0 ? await loadChapter(chapters[savedIndex].id) : null;
-  const useSaved = Boolean(saved?.frames[progress.frame]);
+  const savedOffset = saved && storyResumeOffset(saved.frames, progress.chapter, progress);
+  const useSaved = Boolean(saved?.frames[savedOffset]);
   const chapterIndex = useSaved ? savedIndex : Math.max(0, chapters.findIndex(entry => entry.id === id));
   const chapterId = chapters[chapterIndex].id;
   const stage = useSaved ? saved : await loadChapter(chapterId);
-  const requested = useSaved ? progress.frame : chapterId === id ? parseStoryIndex(position.frame) : null;
+  const requested = useSaved ? savedOffset : chapterId === id ? storyResumeOffset(stage.frames, chapterId, position) : null;
   const resume = Boolean(stage.frames[requested]);
   const resumeDialogue = useSaved || (resume && parseStoryIndex(position.page) !== null);
   const first = resume ? requested : 0;
@@ -138,7 +183,7 @@ function parseStoryIndex(value) {
 }
 
 function isPlayableStoryFrame(frame) {
-  return frame.kind !== 'battle' || Boolean(frame.movies?.length);
+  return frame.kind !== 'battle' || frame.stage[1].length > 0 || Boolean(frame.movies?.length);
 }
 
 function playableStoryFrames(frames) {
@@ -324,6 +369,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   let index = first;
   let revision = 0;
   let animation = 0;
+  let resumeAuto = null;
   let shown = false;
   let fastForward = false;
   let ignoreMovieClick = false;
@@ -570,13 +616,14 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
 
   function savePosition() {
     if (address !== location.href) return;
-    const position = { chapter: chapters[chapterIndex].id, frame: playlist[index].offset, page: talk.page };
+    const position = { chapter: chapters[chapterIndex].id, frame: playlist[index].offset, page: talk.page, timeline: 2 };
     saveStoryPreference('position', JSON.stringify(position));
     try { history.replaceState({ ...history.state, storyPosition: position }, ''); } catch {}
   }
 
-  async function seek(target, replay = true, backwards = false, startPage = 0, atDialogue = false) {
+  async function seek(target, replay = true, backwards = false, startPage = 0, atDialogue = false, overlapTicks = 0) {
     const request = ++revision;
+    resumeAuto = null;
     cancelAnimationFrame(animation);
     movie.stop();
     updateMusicButton();
@@ -590,7 +637,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     const autoTicks = backwards ? 0 : frame.autoTicks;
     picker.value = chapters[chapterIndex].id;
     ending.hidden = true;
-    talk.show(null);
+    if (!overlapTicks) talk.show(null);
     shown = false;
     try {
       await prepare(frame, fastForward ? [] : storySceneSteps(steps), last, request);
@@ -604,14 +651,17 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     if (request !== revision) return;
 
     const final = stage.shots[last];
-    let stamp, elapsed = 0, completed = 0, current = 0, lastTick = -1;
+    let stamp, elapsed = 0, completed = 0, current = 0, lastTick = -1, pageStarted = 0;
     function draw(now) {
       if (request !== revision) return;
-      if (stamp !== undefined && speed.value !== 'instant') elapsed += (now - stamp) * Number(speed.value) / 33;
+      if (stamp !== undefined && !closeDialog.open && speed.value !== 'instant') {
+        elapsed += (now - stamp) * Number(speed.value) / 33;
+      }
       stamp = now;
       while (steps[current]) {
         const [, , duration, path] = steps[current];
         if (path) {
+          talk.show(null);
           audio.pause();
           movie.start(path, () => {
             updateMusicButton();
@@ -637,6 +687,10 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
         return;
       }
       lastTick = tick;
+      if (overlapTicks && (tick >= overlapTicks || !steps[current])) {
+        talk.show(null);
+        overlapTicks = 0;
+      }
       if (speed.value !== 'instant' && steps[current]) {
         const [from, to, duration] = steps[current];
         const local = tick - completed;
@@ -649,9 +703,15 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
             return;
           }
           ending.hidden = frame.kind !== 'end';
+          if (!ending.hidden && Number.isInteger(frame.captionOffset)) {
+            ending.classList.add('story-end-caption');
+            ending.style.setProperty('--caption-offset', frame.captionOffset);
+            ending.style.setProperty('--caption-indent', frame.captionIndent?.[0] ?? 0);
+          }
           if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards, startPage);
           savePosition();
           shown = true;
+          pageStarted = tick;
         }
         if (frame.kind === 'end') {
           drawSprites([]);
@@ -664,12 +724,27 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
         paint(final, final, 0, final[5] + Math.max(0, tick - completed),
           frame.kind === 'art' ? frame.image : '');
         const auto = autoTicks && speed.value !== 'instant';
-        if (auto && !closeDialog.open && tick >= completed + autoTicks) {
-          step(1);
+        const pageCount = talk.pageCount;
+        const pageTicks = autoTicks / pageCount;
+        if (auto && frame.nowait && talk.page === pageCount - 1 && !closeDialog.open &&
+            playlist[index + 1]?.frame.stage[1].length) {
+          seek(index + 1, true, false, 0, false, Math.max(1, Math.ceil(pageTicks - (tick - pageStarted))));
           return;
         }
-        if (frame.kind === 'art' || speed.value === 'instant' ||
-            (!auto && !final[3].some(actor => sprites[actor[1]].frames.length > 1))) return;
+        if (auto && !closeDialog.open && tick >= pageStarted + pageTicks) {
+          step(1);
+          if (request !== revision) return;
+          pageStarted += pageTicks;
+        }
+        if (speed.value === 'instant') {
+          if (autoTicks) resumeAuto = () => {
+            stamp = undefined;
+            lastTick = -1;
+            animation = requestAnimationFrame(draw);
+          };
+          return;
+        }
+        if (!auto && (frame.kind === 'art' || !final[3].some(actor => sprites[actor[1]].frames.length > 1))) return;
       }
       animation = requestAnimationFrame(draw);
     }
@@ -724,6 +799,10 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   picker.addEventListener('change', () => selectChapter(chapters.findIndex(chapter => chapter.id === picker.value)));
   speed.addEventListener('change', () => {
     if (speed.value === 'instant' && !shown) fastForward = true;
+    if (speed.value !== 'instant' && resumeAuto) {
+      resumeAuto();
+      resumeAuto = null;
+    }
   });
   updateMusicButton();
   sound.listen(() => {
@@ -764,7 +843,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     event.preventDefault();
   }, { signal: abort.signal });
   function sizeStage() {
-    layers.style.setProperty('--story-scale', String(screen.clientWidth / width));
+    screen.style.setProperty('--story-scale', String(screen.clientWidth / width));
     talk.resize();
   }
   sizeStage();
