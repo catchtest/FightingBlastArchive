@@ -149,8 +149,17 @@ window.prepareSchoolStory = async function (id, position, progress, loadScript) 
   const chunks = window.SCHOOL_STORY_CHAPTERS ??= Object.create(null);
   async function loadChapter(chapterId) {
     if (!chunks[chapterId]) await loadScript(`assets/data/story/${chapterId}.js`);
-    if (!chunks[chapterId]) throw new Error(`Story chapter is missing: ${chapterId}`);
-    return chunks[chapterId] = { ...unpackStoryChapter(chunks[chapterId], window.SCHOOL_STORY_INDEX.sharedClips), sheets };
+    const chunk = chunks[chapterId];
+    if (!chunk) throw new Error(`Story chapter is missing: ${chapterId}`);
+    if (chunk.atlasPaths) return chunk;
+    const chapter = unpackStoryChapter(chunk, window.SCHOOL_STORY_INDEX.sharedClips);
+    const atlasPaths = new Set();
+    for (const poses of Object.values(chapter.clips)) {
+      for (const [rect] of poses) {
+        if (rect) atlasPaths.add(sheets[rect[0]].image);
+      }
+    }
+    return chunks[chapterId] = { ...chapter, sheets, atlasPaths };
   }
   const savedIndex = Number.isSafeInteger(progress?.frame)
     ? chapters.findIndex(entry => entry.id === progress.chapter) : -1;
@@ -420,9 +429,8 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     await loadStoryForegrounds(steps, last, stage, loadScript);
     if (request !== revision) return;
     const paths = storyFrameImages(frame, steps, last, stage, maps);
-    const atlases = stage.sheets.map(sheet => sheet.image);
     for (const path of images.keys()) {
-      if (!paths.has(path) && !atlases.includes(path)) images.delete(path);
+      if (!paths.has(path) && !stage.atlasPaths.has(path)) images.delete(path);
     }
     return Promise.all([...paths].map(path => loadStoryImage(images, path)));
   }

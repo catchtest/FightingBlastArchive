@@ -543,7 +543,7 @@ body {
 .record-table--enemies { min-width: 1220px; }
 .record-table--enemies .record-cell-name { width: 8em; }
 .record-cell-drop { min-width: 8em; }
-.drop-rate { display: block; color: #8a8e87; font-size: .875rem; }
+.drop-rate { display: block; color: #686d65; font-size: .875rem; }
 .record-cell-skills { min-width: 14em; max-width: 22em; }
 .enemy-skill-links { display: flex; flex-wrap: wrap; gap: 3px 12px; }
 .record-table :is(.record-cell-drop, .record-cell-skills) a { color: #35677c; text-decoration: none; }
@@ -777,7 +777,7 @@ body:has(.record-shell) { background: #ece8dc; }
 }
 .record-shell .affinity-cell[data-level="neutral"] dt { color: #92968f; }
 .record-shell .affinity-cell[data-level="neutral"] .record-label { color: #696b68; --record-highlight: #f0efeb; }
-.record-shell .affinity-cell[data-level="neutral"] dd { color: #abaea6; }
+.record-shell .affinity-cell[data-level="neutral"] dd { color: #686d65; }
 .record-shell .affinity-cell[data-level="high"] :is(dt, dd) { color: #bd3232; }
 .record-shell .affinity-cell[data-level="low"] :is(dt, dd) { color: #2468ad; }
 .record-shell .affinity-cell[data-level="high"] .record-label { color: #9d2628; }
@@ -829,6 +829,11 @@ body:has(.record-shell) { background: #ece8dc; }
 }
 .atlas-destinations form[method="dialog"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .atlas-destinations h2 { font-size: 1.16rem; }
+.atlas-destinations .atlas-links { display: grid; align-items: start; gap: 8px; }
+.atlas-destination-choice { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.atlas-route-condition { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.atlas-route-condition summary { cursor: pointer; }
+.atlas-route-condition ul { margin: 3px 0; padding-inline-start: 1.25em; }
 
 /* Shared section headings and the school yearbook cover. */
 .collection-title, .roster-heading, .atlas-heading h1 { font-size: 1.75rem; font-weight: 800; line-height: 1.25; border-left: 4px solid #ad7830; padding-left: 12px; }
@@ -836,6 +841,9 @@ body:has(.record-shell) { background: #ece8dc; }
 .collection-title { flex: none; padding: 8px 5px 8px 12px; }
 .home-page { max-width: 1200px; margin-inline: auto; }
 [data-opening-search] .home-page { display: none; }
+.archive-search { display: flex; align-items: stretch; gap: 8px; width: min(100%, 29rem); margin-block: 12px; }
+.archive-search input { flex: 1; min-width: 0; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
+.archive-search button { flex: none; padding-inline: 12px; }
 .home-cover { padding: 36px 32px; border-left: 5px solid var(--gold); background: var(--deep); color: #fff9df; }
 .home-cover h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); letter-spacing: .12em; margin-block: 12px; }
 .home-cover > p { color: #eed393; }

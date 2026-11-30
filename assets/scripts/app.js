@@ -453,6 +453,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   }
 
   function renderSearch(query = '') {
+    const form = main.querySelector('.archive-search');
     const terms = searchTerms(query);
     const matches = topics.map(topic => ({
       topic,
@@ -466,7 +467,11 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
           `<div class="cards">${records.map(record => card(topic.key, record)).join('')}</div>`;
         return `<section class="search-results-section" data-search-section="${topic.key}">
           <h2>${h(topic.name)}</h2>${markup}</section>`;
-      }).join('') : notice(query ? '找不到符合條件的資料。' : '可使用頁首的搜尋欄查找。')}`;
+      }).join('') : notice(query ? '找不到符合條件的資料。' : '輸入關鍵字即可搜尋。')}`;
+    if (form) {
+      form.elements.search.value = query;
+      main.firstElementChild.after(form);
+    }
     sortRecordTables(main);
   }
 
@@ -537,7 +542,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   function unpackRoute(route) {
     if (!Array.isArray(route)) return route;
     const [x, y, , points, events, primary, variants = [null]] = route;
-    const arrivalRecord = ([target, label, arrival, arrivalLayer]) => ({ target, label, arrival, arrivalLayer });
+    const arrivalRecord = ([target, label, arrival, arrivalLayer, conditions]) => ({ target, label, arrival, arrivalLayer, conditions });
     return { x, y, points, events, ...arrivalRecord(primary),
       variants: variants.map(option => arrivalRecord(option ?? primary)) };
   }
@@ -556,6 +561,21 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   function routeLabel(route) {
     return route.label || titleOf(sceneIndex.get(route.target));
+  }
+
+  function routeConditionText(condition) {
+    const flag = condition.match(/^([^（）]+) == (ON|OFF)$/);
+    if (flag) return `${flag[1]}${flag[2] === 'ON' ? '已開啟' : '未開啟'}`;
+    const inverse = condition.match(/^不符合（([^（）]+) == (ON|OFF)）$/);
+    return inverse ? `${inverse[1]}${inverse[2] === 'ON' ? '未開啟' : '已開啟'}` : condition;
+  }
+
+  function routeConditions(choice) {
+    const paths = list(choice.conditions).map(path => path.map(routeConditionText).join(' 且 '));
+    if (!paths.length) return '';
+    if (paths.length === 1 && paths[0].length <= 60) return `<small class="atlas-route-condition">${h(paths[0])}</small>`;
+    return `<details class="atlas-route-condition"><summary>${paths.length > 1 ? '任一組通行條件' : '通行條件'}</summary>
+      <ul>${paths.map(path => `<li>${h(path)}</li>`).join('')}</ul></details>`;
   }
 
   function routeCenter(route, pickups, [tileWidth, tileHeight]) {
@@ -600,7 +620,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         const sharedPosition = sharedMap && choices.some(other => other !== choice && other.target === choice.target &&
           other.arrival[0] === choice.arrival[0] && other.arrival[1] === choice.arrival[1]);
         const position = sharedMap ? `（${choice.arrival.join(', ')}${sharedPosition ? `，圖層 ${choice.arrivalLayer}` : ''}）` : '';
-        return `<a class="chip" href="${entryUrl(choice)}">${h(name + position)}</a>`;
+        return `<div class="atlas-destination-choice"><a class="chip" href="${entryUrl(choice)}">${h(name + position)}</a>
+          ${routeConditions(choice)}</div>`;
       }).join('');
       dialog.showModal();
     });
@@ -609,37 +630,28 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   function loadSceneSprites(id) {
     if (!spriteScenes.has(id)) return;
     if (sceneLoads.has(id)) return sceneLoads.get(id);
-    const script = document.createElement('script');
-    script.src = new URL(`assets/data/scenes/${encodeURIComponent(id)}.js`, document.baseURI).href;
-    const loaded = new Promise((resolve, reject) => {
-      script.onload = () => {
-        try {
-          const data = sceneSprites[id];
-          const lines = data.lines.map(([speaker, text, portrait, shop]) => ({ speaker, text, portrait, shop }));
-          // Keep these field orders in sync with sprite_data.py.
-          const unpack = (row, fields) => Array.isArray(row)
-            ? Object.fromEntries(row.map((value, index) => [fields[index], value])) : row;
-          const conversations = data.conversations.map(row => {
-            const group = unpack(row, ['title', 'group', 'lines', 'periods', 'id']);
-            return { ...group, lines: group.lines.map(index => lines[index]) };
-          });
-          const actor = row => ({ ...row, conversations: row.conversations.map(index => conversations[index]) });
-          const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods', 'blocks'])));
-          const objects = data.objects.map(row =>
-            actor(unpack(row, ['event', 'x', 'y', 'name', 'rect', 'conversations', 'periods', 'offset', 'animation'])));
-          if (layoutIds.has(id) && !data.layout) throw new Error(`Missing scene layout: ${id}`);
-          if (data.layout) Object.assign(sceneIndex.get(id), data.layout);
-          sceneSprites[id] = { conversations, npcs, objects };
-          resolve();
-        } catch (error) { reject(error); }
-      };
-      script.onerror = () => reject(new Error(`Missing scene data: ${id}`));
-      document.head.append(script);
+    const loaded = loadScript(`assets/data/scenes/${encodeURIComponent(id)}.js`).then(() => {
+      const data = sceneSprites[id];
+      const lines = data.lines.map(([speaker, text, portrait, shop]) => ({ speaker, text, portrait, shop }));
+      // Keep these field orders in sync with sprite_data.py.
+      const unpack = (row, fields) => Array.isArray(row)
+        ? Object.fromEntries(row.map((value, index) => [fields[index], value])) : row;
+      const conversations = data.conversations.map(row => {
+        const group = unpack(row, ['title', 'group', 'lines', 'periods', 'id']);
+        return { ...group, lines: group.lines.map(index => lines[index]) };
+      });
+      const actor = row => ({ ...row, conversations: row.conversations.map(index => conversations[index]) });
+      const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods', 'blocks'])));
+      const objects = data.objects.map(row =>
+        actor(unpack(row, ['event', 'x', 'y', 'name', 'rect', 'conversations', 'periods', 'offset', 'animation'])));
+      if (layoutIds.has(id) && !data.layout) throw new Error(`Missing scene layout: ${id}`);
+      if (data.layout) Object.assign(sceneIndex.get(id), data.layout);
+      sceneSprites[id] = { conversations, npcs, objects };
     }).catch(error => {
       sceneLoads.delete(id);
       delete sceneSprites[id];
       throw error;
-    }).finally(() => script.remove());
+    });
     sceneLoads.set(id, loaded);
     return loaded;
   }
@@ -967,7 +979,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
     const initialPoint = arrival ? [x, y] : start ? [start.x, start.y] : null;
     const initialCenter = initialPoint ? [initialPoint[0] * graphic.tileWidth,
-      arrival ? initialPoint[1] * graphic.tileHeight : undefined] : [graphic.width / 2];
+      initialPoint[1] * graphic.tileHeight] : [graphic.width / 2];
     resize(zoomPicker.value, initialCenter);
     zoomPicker.addEventListener('change', () => {
       mapZoom = zoomPicker.value;

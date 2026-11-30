@@ -46,6 +46,7 @@
   const skipLink = document.querySelector('.skip-link');
   const description = document.querySelector('meta[name="description"]');
   const navigationScript = document.currentScript.src;
+  const shellVersion = new URL(navigationScript).searchParams.get('v');
   const stylesheet = document.querySelector('link[rel="stylesheet"]').href;
   const navLinks = new Map([...document.querySelectorAll('#navigation .nav-link')]
     .map(anchor => [anchor.dataset.pageLink, anchor]));
@@ -150,6 +151,7 @@
 
   function loadScript(source) {
     const url = new URL(typeof source === 'string' ? source : source.getAttribute('src'), archiveRoot);
+    if (shellVersion) url.searchParams.set('v', shellVersion);
     if (!scripts.has(url.href)) {
       scripts.set(url.href, new Promise((resolve, reject) => {
         const script = document.createElement('script');
@@ -238,19 +240,21 @@
         });
         renderedAddress = target.href;
       }
-      if (route.category !== 'story') returnFromStory = target.href;
+      if (!playingStory) returnFromStory = target.href;
       window.dispatchEvent(new Event('archive:navigate'));
       window.suspendSchoolMusic?.(playingStory);
       document.body.dataset.page = route.category;
       skipLink.href = new URL('#content', target).href;
-      const navLink = navLinks.get(route.section);
+      const navLink = navLinks.get(route.category) ?? null;
       if (navLink !== activeNavLink) {
         if (activeNavLink) {
           activeNavLink.setAttribute('href', href(activeNavLink.dataset.pageLink));
           activeNavLink.removeAttribute('aria-current');
         }
-        navLink.removeAttribute('href');
-        navLink.setAttribute('aria-current', 'page');
+        if (navLink) {
+          navLink.removeAttribute('href');
+          navLink.setAttribute('aria-current', 'page');
+        }
         activeNavLink = navLink;
       }
       description.content = page.description;
@@ -261,7 +265,7 @@
       if (mode !== 'initial') window.scrollTo(0, 0);
       const title = playingStory ? '劇情' : app?.mount(route.category, route.id, prepared);
       if (playingStory) window.renderSchoolStory({
-        main, prepared, close: () => navigateArchive(returnFromStory || href('home'), true)
+        main, prepared, close: () => navigateArchive(returnFromStory || href('story'), true)
       });
       if (route.category === 'music') window.mountSchoolMusic(main);
       if (route.category === 'save-editor') window.mountSchoolSaveEditor(main, href);
@@ -320,6 +324,11 @@
   skipLink.addEventListener('click', event => {
     event.preventDefault();
     main.focus();
+  });
+  main.addEventListener('submit', event => {
+    if (event.defaultPrevented || !event.target.matches('.archive-search')) return;
+    const query = new FormData(event.target).get('search');
+    if (typeof query === 'string' && navigateArchive(href('search', query.trim()))) event.preventDefault();
   });
   document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
