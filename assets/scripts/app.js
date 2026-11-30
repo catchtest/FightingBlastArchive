@@ -692,12 +692,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const moment = mapMomentIndex();
     const current = options.findLastIndex(({ index }) => index <= moment);
     return `<div class="atlas-period-control"><span id="atlas-period-title" class="atlas-control-label">場景時段</span>
-      <details class="atlas-period-dropdown">
-        <summary class="atlas-period-field" aria-labelledby="atlas-period-title atlas-period-value">
+      <details class="atlas-dropdown atlas-period-dropdown">
+        <summary class="atlas-dropdown-field atlas-period-field" aria-labelledby="atlas-period-title atlas-period-value">
           <span class="atlas-period-value" id="atlas-period-value">${h(options[current].range)}</span>
-          <span class="atlas-period-caret" aria-hidden="true">▾</span>
+          <span class="atlas-dropdown-caret" aria-hidden="true">▾</span>
         </summary>
-        <div class="atlas-period-options" role="group" aria-labelledby="atlas-period-title">
+        <div class="atlas-dropdown-panel atlas-period-options" role="group" aria-labelledby="atlas-period-title">
           ${options.map(({ point, until, range }, index) => `<button type="button" class="atlas-period-option" data-map-period="${index}"
             aria-label="${h(range)}"${index === current ? ' aria-current="true"' : ''}>
             <span>${periodPoint(point)}</span><span>${periodPoint(until, '～ ')}</span></button>`).join('')}
@@ -850,10 +850,13 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const mapLayers = [['people', '人物'], ['events', '事件與道具'], ['exits', '出入口'], ['blocking', '人物擋路格']];
 
   function mapLayerControls() {
-    return `<fieldset class="atlas-layer-panel"><legend>圖層</legend>
-      ${mapLayers.map(([id, label]) => `<label><input type="checkbox" value="${id}"${hiddenMapLayers.has(id) ? '' : ' checked'}>
-        ${label}${id === 'blocking' ? '<span class="atlas-blocking-key" aria-hidden="true"></span>' : ''}</label>`).join('')}
-    </fieldset>`;
+    return `<details class="atlas-dropdown atlas-layer-dropdown">
+      <summary class="atlas-dropdown-field" id="atlas-layer-title">圖層 <span class="atlas-dropdown-caret" aria-hidden="true">▾</span></summary>
+      <div class="atlas-dropdown-panel atlas-layer-panel" role="group" aria-labelledby="atlas-layer-title">
+        ${mapLayers.map(([id, label]) => `<label><input type="checkbox" value="${id}"${hiddenMapLayers.has(id) ? '' : ' checked'}>
+          ${label}${id === 'blocking' ? '<span class="atlas-blocking-key" aria-hidden="true"></span>' : ''}</label>`).join('')}
+      </div>
+    </details>`;
   }
 
   function bindMapLayers(atlas) {
@@ -1022,6 +1025,33 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     });
   }
 
+  function bindMapDropdown(dropdown) {
+    const summary = dropdown.querySelector('summary');
+    const panel = dropdown.querySelector('.atlas-dropdown-panel');
+    dropdown.addEventListener('focusout', ({ relatedTarget }) => {
+      // Clicking a checkbox label can focus main before the checkbox receives the click.
+      if (relatedTarget && relatedTarget !== main && !dropdown.contains(relatedTarget)) dropdown.open = false;
+    });
+    dropdown.addEventListener('toggle', () => {
+      if (!dropdown.open) return;
+      const { top, bottom, right } = summary.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const below = window.innerHeight - bottom;
+      const above = below < Math.min(panel.scrollHeight + 8, 160) && top > below;
+      dropdown.toggleAttribute('data-above', above);
+      panel.style.setProperty('--atlas-panel-height', `${Math.max(64, (above ? top : below) - 12)}px`);
+      const left = right - panel.offsetWidth;
+      panel.style.translate = `${Math.max(8 - left, 0) - Math.max(right - viewportWidth + 8, 0)}px`;
+    });
+    dropdown.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && dropdown.open) {
+        event.stopPropagation();
+        dropdown.open = false;
+        summary.focus({ preventScroll: true });
+      }
+    });
+  }
+
   function bindMapPeriods(scene, options, routes, state) {
     const dropdown = main.querySelector('.atlas-period-dropdown');
     if (!dropdown) return;
@@ -1031,30 +1061,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const choices = [...menu.querySelectorAll('[data-map-period]')];
     let current = choices.findIndex(choice => choice.hasAttribute('aria-current'));
     const markers = main.querySelector('.atlas-markers');
-    dropdown.closest('.atlas').addEventListener('click', ({ target }) => {
-      if (!dropdown.contains(target)) dropdown.open = false;
-    });
-    dropdown.addEventListener('focusout', ({ relatedTarget }) => {
-      if (relatedTarget && !dropdown.contains(relatedTarget)) dropdown.open = false;
-    });
     dropdown.addEventListener('toggle', () => {
       if (!dropdown.open) return;
-      const { top, bottom, right } = summary.getBoundingClientRect();
-      const below = window.innerHeight - bottom;
-      const above = below < Math.min(menu.scrollHeight + 8, 160) && top > below;
-      dropdown.toggleAttribute('data-above', above);
-      menu.style.setProperty('--atlas-period-menu-height', `${Math.max(64, (above ? top : below) - 12)}px`);
-      const left = right - menu.offsetWidth;
-      menu.style.translate = `${Math.max(8 - left, 0) - Math.max(right - window.innerWidth + 8, 0)}px`;
       const activeChoice = menu.contains(document.activeElement) ? document.activeElement : choices[current];
       menu.scrollTop = activeChoice.offsetTop - (menu.clientHeight - activeChoice.offsetHeight) / 2;
     });
     dropdown.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && dropdown.open) {
-        event.stopPropagation();
-        dropdown.open = false;
-        summary.focus({ preventScroll: true });
-      }
       if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
       dropdown.open = true;
@@ -1123,8 +1135,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
                 `<option value="${value}"${mapZoom === value ? ' selected' : ''}>${label}</option>`).join('')}
             </select>
           </label>` : ''}
-          ${encounters ? '<button type="button" class="button" data-map-encounters aria-haspopup="dialog" aria-controls="map-encounters">隨機遇敵</button>' : ''}
           ${graphic ? mapLayerControls() : ''}
+          ${encounters ? '<button type="button" class="button" data-map-encounters aria-haspopup="dialog" aria-controls="map-encounters">隨機遇敵</button>' : ''}
         </div>
       </header>
       ${graphic ? graphic.html : notice('這個場景沒有地圖畫面。')}
@@ -1134,6 +1146,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         <div class="atlas-links"></div></dialog>` : ''}
     </article>`;
     const picker = main.querySelector('[data-map-picker]');
+    main.querySelectorAll('.atlas-dropdown').forEach(bindMapDropdown);
     bindMapPeriods(scene, periods, routes, state);
     picker.addEventListener('change', () => {
       if (picker.value) navigateArchive(href('maps', picker.value));
@@ -1256,6 +1269,12 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     atlasResizeObserver = null;
     refreshAtlasWidth = null;
     main.classList.remove('content--atlas');
+  });
+  document.addEventListener('click', ({ target }) => {
+    if (!main.classList.contains('content--atlas')) return;
+    for (const dropdown of main.querySelectorAll('.atlas-dropdown[open]')) {
+      if (!dropdown.contains(target)) dropdown.open = false;
+    }
   });
   window.addEventListener('resize', () => refreshAtlasWidth?.());
 

@@ -49,7 +49,8 @@
   const stylesheet = document.querySelector('link[rel="stylesheet"]').href;
   const navLinks = new Map([...document.querySelectorAll('#navigation .nav-link')]
     .map(anchor => [anchor.dataset.pageLink, anchor]));
-  const sectionPaths = new Map([...navLinks].map(([section, anchor]) => [section, anchor.getAttribute('href')]));
+  const sectionPaths = new Map([...navLinks]
+    .map(([section, anchor]) => [section, anchor.getAttribute('href') ?? anchor.dataset.navHref]));
   const archiveRoot = new URL('./', document.baseURI);
   const sectionsByPath = new Map([...sectionPaths].map(([section, path]) => [new URL(path, archiveRoot).pathname, section]));
   const isFile = location.protocol === 'file:';
@@ -57,6 +58,7 @@
   const scripts = new Map();
   const scrollPositions = new Map();
   let activeNavLink = document.querySelector('#navigation [aria-current="page"]');
+  activeNavLink?.removeAttribute('href');
   let reader;
   let revision = 0;
   let renderedAddress = location.href;
@@ -243,7 +245,11 @@
       skipLink.href = new URL('#content', target).href;
       const navLink = navLinks.get(route.section);
       if (navLink !== activeNavLink) {
-        activeNavLink?.removeAttribute('aria-current');
+        if (activeNavLink) {
+          activeNavLink.setAttribute('href', href(activeNavLink.dataset.pageLink));
+          activeNavLink.removeAttribute('aria-current');
+        }
+        navLink.removeAttribute('href');
         navLink.setAttribute('aria-current', 'page');
         activeNavLink = navLink;
       }
