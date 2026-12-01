@@ -181,7 +181,11 @@ window.prepareSchoolStory = async function (id, position, progress, loadScript) 
   const images = new Map();
   const sequence = resume ? [] : storySceneSteps(storyTimeline(frame));
   await loadStoryForegrounds(sequence, last, stage, loadScript);
-  await Promise.all([...storyFrameImages(frame, sequence, last, stage, maps)].map(path => loadStoryImage(images, path)));
+  const paths = storyFrameImages(frame, sequence, last, stage, maps);
+  await Promise.all([
+    window.loadSchoolDialogueFont(loadScript),
+    ...Array.from(paths, path => loadStoryImage(images, path)),
+  ]);
   return { images, stage, chapters, maps, chapterIndex, offset, page, resume, resumeDialogue, loadChapter, loadScript };
 };
 
@@ -209,6 +213,8 @@ function createStoryMoviePlayer(overlay) {
   let events;
   let holdTimer;
   let pointer;
+  let soundMuted = false;
+  let autoplayMuted = false;
 
   function cancelHold() {
     clearTimeout(holdTimer);
@@ -221,6 +227,7 @@ function createStoryMoviePlayer(overlay) {
     if (!events) return;
     events.abort();
     events = undefined;
+    autoplayMuted = false;
     cancelHold();
     video.pause();
     video.removeAttribute('src');
@@ -231,7 +238,8 @@ function createStoryMoviePlayer(overlay) {
   return {
     get active() { return Boolean(events); },
     setMuted(muted) {
-      video.muted = muted;
+      soundMuted = muted;
+      video.muted = muted || autoplayMuted;
       if (events && !play.hidden) play.click();
     },
     stop,
@@ -251,15 +259,28 @@ function createStoryMoviePlayer(overlay) {
         play.hidden = true;
         message.textContent = '無法播放影片。';
       };
-      const playVideo = () => {
-        video.play().then(() => {
+      const playVideo = async () => {
+        try {
+          await video.play();
           if (!signal.aborted) play.hidden = true;
-        }).catch(error => {
+        } catch (error) {
           if (signal.aborted) return;
-          if (error.name === 'NotAllowedError') play.hidden = false;
-          else fail();
-        });
+          if (error.name !== 'NotAllowedError') return fail();
+          if (!video.muted) {
+            autoplayMuted = true;
+            video.muted = true;
+            return playVideo();
+          }
+          play.hidden = false;
+        }
       };
+      const restoreSound = event => {
+        if (!event.isTrusted || !autoplayMuted) return;
+        autoplayMuted = false;
+        video.muted = soundMuted;
+      };
+      window.addEventListener('click', restoreSound, { signal, capture: true });
+      window.addEventListener('keydown', restoreSound, { signal, capture: true });
       video.addEventListener('ended', finish, { signal });
       video.addEventListener('error', fail, { signal });
       play.addEventListener('click', playVideo, { signal });
@@ -289,6 +310,7 @@ function createStoryMoviePlayer(overlay) {
       message.textContent = '';
       play.hidden = true;
       overlay.hidden = false;
+      video.muted = soundMuted;
       video.src = src;
       playVideo();
     },
@@ -327,7 +349,9 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
           <canvas width="${storyWidth}" height="${storyHeight}" aria-label="遊戲場景"></canvas>
           <div class="story-light" aria-hidden="true" hidden></div>
         </div>
-        <p class="story-end" hidden>THE END</p>
+        <div class="story-dialogue-layer">
+          <p class="story-end" hidden>THE END</p>
+        </div>
         <div class="story-movie" hidden>
           <video playsinline preload="none" aria-label="原版劇情影片"></video>
           <button class="button story-movie-play" type="button" data-play-movie hidden>播放影片</button>
@@ -366,7 +390,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
   const musicButton = player.querySelector('[data-story-music]');
   const sound = window.schoolMusicSound;
   const movie = createStoryMoviePlayer(screen.querySelector('.story-movie'));
-  const talk = window.createSchoolTalk(screen, portrait, () => step(1));
+  const talk = window.createSchoolTalk(screen.querySelector('.story-dialogue-layer'), portrait, () => step(1));
   const abort = new AbortController();
   const spriteClips = clips => Object.fromEntries(Object.entries(clips).map(([id, clip]) =>
     [id, { frames: clip, ticks: clip.reduce((sum, frame) => sum + frame[3], 0) }]));
@@ -710,13 +734,8 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
             step(backwards ? -1 : 1);
             return;
           }
-          ending.hidden = frame.kind !== 'end';
-          if (!ending.hidden && Number.isInteger(frame.captionOffset)) {
-            ending.classList.add('story-end-caption');
-            ending.style.setProperty('--caption-offset', frame.captionOffset);
-            ending.style.setProperty('--caption-indent', frame.captionIndent?.[0] ?? 0);
-          }
-          if (frame.kind !== 'end' && frame.kind !== 'art') talk.show(frame, backwards, startPage);
+          ending.hidden = frame.kind !== 'end' || Number.isInteger(frame.captionOffset);
+          if (ending.hidden && frame.kind !== 'art') talk.show(frame, backwards, startPage);
           savePosition();
           shown = true;
           pageStarted = tick;
@@ -851,7 +870,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     event.preventDefault();
   }, { signal: abort.signal });
   function sizeStage() {
-    screen.style.setProperty('--story-scale', String(screen.clientWidth / width));
+    screen.style.setProperty('--story-scale', String(screen.getBoundingClientRect().width / width));
     talk.resize();
   }
   sizeStage();

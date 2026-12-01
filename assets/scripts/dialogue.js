@@ -1,5 +1,10 @@
 'use strict';
 
+window.loadSchoolDialogueFont = async function (loadScript) {
+  await loadScript('assets/data/story-font.js');
+  await window.schoolStoryFont.load();
+};
+
 window.createSchoolTalk = function (host, portraitMarkup, next) {
   const stage = document.createElement('div');
   stage.className = 'school-talk-stage';
@@ -28,6 +33,7 @@ window.createSchoolTalk = function (host, portraitMarkup, next) {
   let lastPage = 0;
 
   function scroll(behavior = 'instant') {
+    stage.classList.toggle('school-talk-more', page < lastPage);
     text.scrollTo({ top: page * parseFloat(getComputedStyle(text).lineHeight) * 4, behavior });
   }
 
@@ -37,7 +43,8 @@ window.createSchoolTalk = function (host, portraitMarkup, next) {
     const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
     if (!lineHeight) return;
     lines.style.paddingBottom = '';
-    const count = Math.round(lines.getBoundingClientRect().height / lineHeight);
+    // Measure in layout pixels, before the story screen is scaled to the viewport.
+    const count = Math.round(lines.offsetHeight / lineHeight);
     lastPage = Math.max(0, Math.ceil(count / 4) - 1);
     lines.style.paddingBottom = `${Math.max(0, (lastPage + 1) * 4 - count) * lineHeight}px`;
     page = toLast ? lastPage : Math.min(page, lastPage);
@@ -62,21 +69,21 @@ window.createSchoolTalk = function (host, portraitMarkup, next) {
       panel.hidden = !line.text && Number.isInteger(line.captionOffset);
       // Original dialogue draws an ASCII underscore as a blank glyph.
       const displayText = (line.text || '').replaceAll('_', ' ');
-      lines.textContent = displayText;
-      if (line.captionIndent?.length) {
-        lines.replaceChildren();
-        displayText.split('\n').forEach((value, index) => {
-          if (index) lines.append('\n');
-          if (line.captionIndent[index]) {
-            const space = document.createElement('span');
-            space.className = 'school-caption-indent';
-            space.style.setProperty('--cells', line.captionIndent[index]);
-            lines.append(space);
-          }
-          lines.append(value);
-        });
-      }
-      lines.dataset.leadingQuote = String(/^[『「]/u.test(lines.textContent));
+      const quoted = /^[『「]/u.test(displayText);
+      const caption = Number.isInteger(line.captionOffset);
+      const mapDialogue = host.classList.contains('school-talk');
+      const alignQuote = quoted && !line.captionIndent?.[0] && !caption;
+      // A prose caption can start with a larger inset and use two blank cells on every continuation.
+      const indents = line.captionIndent || [];
+      const alignCaption = caption && !quoted && indents[0] > 2 && indents.slice(1).every(cells => cells === 2);
+      lines.textContent = displayText.split('\n').map((value, i) => {
+        const cells = alignCaption ? indents[0] : (indents[i] || 0);
+        // Map conversations store the same scripted line breaks without indent metadata.
+        const mapContinuation = mapDialogue && value && !/^[\s『「]/u.test(value);
+        const hanging = alignQuote && i > 0 && (cells === 2 || (!line.captionIndent && mapContinuation));
+        const indent = hanging ? '\t' : (caption ? '\t' : ' ').repeat(cells);
+        return indent + value;
+      }).join('\n');
       page = startPage;
       resize(toLast);
     },

@@ -1223,7 +1223,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     if (scene) {
       try {
         const sceneReady = Promise.resolve(loadSceneSprites(scene.id)).then(() => preloadMap(mapImage(scene, currentMapFlags())));
-        await Promise.all([sceneReady, window.loadSchoolForegrounds(scene.id, loadScript)]);
+        await Promise.all([sceneReady, window.loadSchoolForegrounds(scene.id, loadScript), window.loadSchoolDialogueFont(loadScript)]);
       } catch {
         return false;
       }

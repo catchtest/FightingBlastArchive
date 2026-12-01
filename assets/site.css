@@ -315,13 +315,28 @@ html:has(.map-encounters[open]) { overflow: hidden; }
 }
 .school-talk-portrait { position: absolute; bottom: 0; right: 0; }
 .school-talk-panel {
-  --school-talk-height: max(108px, 23.1975cqw);
   position: relative;
-  height: var(--school-talk-height);
-  font-size: clamp(14px, 2.65cqw, 26px);
-  line-height: 1.26;
-  text-shadow: 1px 2px 0 #10172d;
+  width: 319px;
+  height: 90px;
+  font: 400 12px / 15px "School Word", var(--sans);
+  font-synthesis: none;
+  text-shadow: 1px 0 #393939;
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
 }
+.story-dialogue-layer, .school-shop {
+  font-family: "School Word", var(--sans);
+  font-synthesis: none;
+}
+.school-talk > .school-talk-stage .school-talk-panel {
+  transform: scale(var(--sprite-scale, 1));
+  transform-origin: bottom left;
+}
+.school-talk-anonymous .school-talk-panel { height: 77px; }
+.school-talk-caption .school-talk-panel { height: 74px; line-height: 13px; }
+.school-talk-caption.school-talk-anonymous .school-talk-panel { height: 61px; }
 .school-talk-portrait img { zoom: var(--sprite-scale, 1); }
 .school-talk-art, .story-layers, .story-light { position: absolute; inset: 0; pointer-events: none; }
 .school-talk-piece {
@@ -352,26 +367,22 @@ html:has(.map-encounters[open]) { overflow: hidden; }
 .school-talk-anonymous :is(.school-talk-tab, .school-talk-speaker) { display: none; }
 .school-talk-speaker {
   position: absolute;
-  inset: 0 auto auto 3%;
-  height: 28%;
-  display: flex;
-  align-items: center;
-  padding-block: 0;
+  inset: 3px auto auto 9px;
+  font: inherit;
+  line-height: 13px;
   color: #ebcdfb;
-  line-height: 1.14;
 }
 .school-talk-text {
   position: absolute;
-  inset: 25.7% 7.5% auto calc(3% - .5em);
+  inset: 19px auto auto 9px;
+  width: 312px;
   height: calc(4 * 1lh);
-  margin: 0;
-  padding-left: .5em;
   overflow: hidden;
   overscroll-behavior: contain;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  tab-size: 13px;
+  line-break: anywhere;
 }
-.school-talk-text p[data-leading-quote="true"] { text-indent: -.5em; }
 .conversation-library {
   width: min(820px, calc(100% - 32px));
   max-height: calc(100dvh - 48px);
@@ -391,24 +402,25 @@ html:has(.map-encounters[open]) { overflow: hidden; }
 .conversation-choice { text-align: left; padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--card); line-height: 1.5; }
 .conversation-choice small { display: block; color: var(--muted); }
 .conversation-choice:hover, .conversation-choice:focus-visible { border-color: var(--forest); background: #e5eddf; }
-.school-talk-anonymous .school-talk-text { top: 11%; }
+.school-talk-anonymous .school-talk-text { top: 6px; }
 .school-talk-next {
   position: absolute;
-  right: 2.4%;
-  bottom: 6%;
-  width: clamp(24px, 4cqw, 51px);
-  height: clamp(24px, 3cqw, 38px);
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 18px;
   padding: 0;
   border: 0;
   background: transparent;
 }
 .school-talk-arrow {
   --piece-w: 10; --piece-h: 6; --piece-y: 209;
-  inset: 50% auto auto 50%;
-  width: clamp(14px, 3.135cqw, 40px);
-  aspect-ratio: 5 / 3;
-  transform: translate(-50%, -50%);
+  /* INTFACE.SAF frame 20 at (300, 187) in the 320 × 200 game view. */
+  inset: auto 10px 6px auto;
+  width: 10px;
+  height: 6px;
 }
+.school-talk-more .school-talk-arrow { visibility: hidden; }
 .school-talk-next:focus-visible { outline: 2px solid #ffdc86; outline-offset: 1px; }
 @media (min-width: 662px) and (min-height: 422px) {
   .school-talk-stage { width: 638px; }
@@ -1422,41 +1434,36 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   cursor: pointer;
   touch-action: manipulation;
 }
-.story-layers {
+.story-layers, .story-dialogue-layer {
   width: 320px;
   height: 200px;
   transform: scale(var(--story-scale, 1));
   transform-origin: top left;
 }
+.story-dialogue-layer {
+  position: absolute;
+  inset: 0;
+  font-size: 12px;
+  line-height: 13px;
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
 .story-sprite { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; }
 .story-foreground { position: absolute; top: 0; left: 0; max-width: none; image-rendering: pixelated; }
-.story-screen .school-talk-stage { width: calc(100% - 2px); bottom: 1px; }
-.story-screen .school-talk-panel { font-size: clamp(13px, 2.83cqw, 52px); }
-.story-screen .school-talk-speaker { font-size: 1.08em; }
-.story-screen .school-talk-text { line-height: calc(.165 * var(--school-talk-height)); }
-.story-screen .school-talk-caption { width: 100%; bottom: calc(-.5% * var(--caption-offset)); }
-.school-talk-caption :is(.school-talk-art, .school-talk-next) { visibility: hidden; }
-/* The script offsets the native 320×200 caption area and indents in 8px cells. */
-.story-screen .school-talk-caption.school-talk-anonymous .school-talk-panel { height: 18.75cqw; font-size: 4.0625cqw; }
-.story-screen .school-talk-caption.school-talk-anonymous .school-talk-text {
-  inset: .9375cqw 1cqw auto 2.8125cqw;
-  padding: 0;
-  line-height: 4.0625cqw;
+.story-screen .school-talk-stage {
+  inset: auto auto calc(1px - var(--caption-offset, 0) * 1px) 1px;
+  width: 319px;
 }
-.school-caption-indent { display: inline-block; width: calc(var(--cells) * 2.5cqw); }
+.school-talk-caption .school-talk-text { tab-size: 8px; }
+.school-talk-caption :is(.school-talk-art, .school-talk-next) { visibility: hidden; }
 .story-end {
   position: absolute;
   inset: 0;
   place-items: center;
-  letter-spacing: .16em;
 }
 .story-end:not([hidden]) { display: grid; }
-.story-end-caption {
-  inset: calc(71.5% + var(--caption-offset) * .5%) auto auto calc(2.8125% + var(--caption-indent) * 2.5%);
-  font: calc(13px * var(--story-scale)) / 1 monospace;
-  letter-spacing: 0;
-  word-spacing: 1ch;
-}
 .story-movie {
   position: absolute;
   inset: 0;
@@ -1473,6 +1480,7 @@ body:has(.music-player:not([hidden])) .content { padding-bottom: var(--music-pla
   left: 50%;
   transform: translate(-50%, -50%);
 }
+.story-movie-play[hidden] { display: none; }
 .story-movie-controls {
   position: absolute;
   right: 8px;
