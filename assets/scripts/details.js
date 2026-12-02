@@ -215,7 +215,9 @@ window.renderArchiveDetails = function ({
   }
 
   function recordNote(text) {
-    return text ? `<p class="record-note">${h(text)}</p>` : '';
+    // The game uses underscores as blank cells in descriptions.
+    const note = text?.replace(/_+/g, ' ').trim();
+    return note ? `<p class="record-note">${h(note)}</p>` : '';
   }
 
   function statChip(label, content, width = '') {

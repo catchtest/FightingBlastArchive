@@ -317,8 +317,8 @@ html:has(.map-encounters[open]) { overflow: hidden; }
 .school-talk-panel {
   position: relative;
   width: 319px;
-  height: 90px;
-  font: 400 12px / 15px "School Word", var(--sans);
+  height: 74px;
+  font: 400 12px / 13px "School Word", var(--sans);
   font-synthesis: none;
   text-shadow: 1px 0 #393939;
   text-autospace: no-autospace;
@@ -334,9 +334,7 @@ html:has(.map-encounters[open]) { overflow: hidden; }
   transform: scale(var(--sprite-scale, 1));
   transform-origin: bottom left;
 }
-.school-talk-anonymous .school-talk-panel { height: 77px; }
-.school-talk-caption .school-talk-panel { height: 74px; line-height: 13px; }
-.school-talk-caption.school-talk-anonymous .school-talk-panel { height: 61px; }
+.school-talk-anonymous .school-talk-panel { height: 61px; }
 .school-talk-portrait img { zoom: var(--sprite-scale, 1); }
 .school-talk-art, .story-layers, .story-light { position: absolute; inset: 0; pointer-events: none; }
 .school-talk-piece {
@@ -350,26 +348,25 @@ html:has(.map-encounters[open]) { overflow: hidden; }
 }
 .school-talk-fill {
   --piece-w: 315; --piece-h: 57; --piece-y: 0;
-  inset: 20.27% .627% 2.703%;
+  inset: 15px 2px 2px;
   opacity: .5;
 }
 .school-talk-tab {
   --piece-w: 117; --piece-h: 13; --piece-y: 58;
-  top: 2.703%;
-  left: .627%;
-  width: 36.677%;
-  height: 17.568%;
+  top: 2px;
+  left: 2px;
+  width: 117px;
+  height: 13px;
   opacity: .5;
 }
 .school-talk-outline { --piece-w: 319; --piece-h: 74; --piece-y: 134; inset: 0; }
 .school-talk-anonymous .school-talk-outline { --piece-h: 61; --piece-y: 72; }
-.school-talk-anonymous .school-talk-fill { top: 3.279%; bottom: 3.279%; }
+.school-talk-anonymous .school-talk-fill { top: 2px; }
 .school-talk-anonymous :is(.school-talk-tab, .school-talk-speaker) { display: none; }
 .school-talk-speaker {
   position: absolute;
   inset: 3px auto auto 9px;
   font: inherit;
-  line-height: 13px;
   color: #ebcdfb;
 }
 .school-talk-text {
@@ -382,6 +379,29 @@ html:has(.map-encounters[open]) { overflow: hidden; }
   white-space: pre-wrap;
   tab-size: 13px;
   line-break: anywhere;
+}
+@media (forced-colors: none) {
+  @supports (background-clip: text) {
+    /* NUMBER.SAF frames 53 and 54 color each WORD.FNT bitmap row. */
+    .school-talk-text p {
+      background-image: linear-gradient(to bottom,
+        #fff 0 1px, #fffff6 1px 3px, #fff6ee 3px 5px, #ffeee6 5px 6px,
+        #f6eede 6px 7px, #f6e6d5 7px 8px, #f6e6cd 8px 9px, #f6dec5 9px 10px, #f6debd 10px);
+    }
+    .school-talk-speaker {
+      background-image: linear-gradient(to bottom,
+        #e6acff 0 1px, #e6b4ff 1px 3px, #e6bdff 3px 5px, #e6c5ff 5px 6px,
+        #eec5ff 6px 7px, #eecdff 7px 9px, #eed5ff 9px 11px, #f6deff 11px);
+    }
+    :is(.school-talk-speaker, .school-talk-text p) {
+      background-size: 100% 1lh;
+      background-repeat: repeat-y;
+      background-clip: text;
+      color: transparent;
+      text-shadow: none;
+      filter: drop-shadow(1px 0 #393939);
+    }
+  }
 }
 .conversation-library {
   width: min(820px, calc(100% - 32px));
@@ -585,6 +605,9 @@ body:has(.record-shell) { background: #ece8dc; }
   --leaf: #fffdf6;
   --leaf-rule: #d8d1bf;
   --leaf-label: 7em;
+  --record-label-spacing: .035rem;
+  --record-label-padding: .3rem;
+  --record-label-width: calc(4 * (1rem + var(--record-label-spacing)) + 2 * var(--record-label-padding));
   --leaf-cell-padding: 10px;
   --leaf-row-height: calc(1.58em + 17px);
   width: 100%;
@@ -680,20 +703,13 @@ body:has(.record-shell) { background: #ece8dc; }
 }
 .record-shell :is(.stat-chip, .attribute, .record-line) {
   display: grid;
-  grid-template-columns: var(--leaf-label) minmax(0, 1fr);
+  grid-template-columns: var(--record-label-width) minmax(0, 1fr);
   align-items: baseline;
   column-gap: 8px;
   padding: 8px var(--leaf-cell-padding) 8px 0;
   border-bottom: 1px solid var(--leaf-rule);
 }
-.record-shell :is(.stat-chip, .attribute) {
-  grid-template-columns: minmax(max-content, min(var(--stat-label-width, 38%), var(--leaf-label))) minmax(0, 1fr);
-}
 .record-shell :is(.attribute-wide, .stat-chip-wide, .stat-chip-fill) { grid-column: 1 / -1; }
-.record-shell .stat-chip-fill {
-  /* Size the label against one column so only the value uses extra space. */
-  --stat-label-width: calc((100cqi / var(--stat-columns) - var(--leaf-cell-padding)) * .38);
-}
 .record-shell :is(.stat-chip, .attribute, .record-line, .affinity-cell) :is(dt, dd) {
   min-width: 0;
   margin: 0;
@@ -704,11 +720,11 @@ body:has(.record-shell) { background: #ece8dc; }
   color: #737069;
   font-size: 1rem;
   font-weight: 400;
-  letter-spacing: .035em;
+  letter-spacing: var(--record-label-spacing);
 }
 .record-label {
   color: #224d51;
-  padding-inline: 0.3rem;
+  padding-inline: var(--record-label-padding);
   background: linear-gradient(177deg, transparent 25%, var(--record-highlight, #e9f1f0) 26% 77%, transparent 78%);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -717,10 +733,8 @@ body:has(.record-shell) { background: #ece8dc; }
 .record-summary > :is(.record-stats, .attributes) + .actor-skill-stats { margin-top: 0; }
 .record-summary > :is(.record-stats, .attributes) + .actor-skill-stats .stat-strip { border-block-start: 0; }
 .record-shell .record-lines { display: grid; gap: 0; }
-.record-shell .record-line { grid-template-columns: 8.5em minmax(0, 1fr); }
 .record-shell .stat-strip > .record-line { grid-column: 1 / -1; }
 .record-shell--enemy .record-summary > .record-lines { margin-top: 0; border-block-start: 0; }
-.record-shell--enemy .record-line { grid-template-columns: var(--leaf-label) minmax(0, 1fr); }
 .record-shell :is(.record-line, .stat-chip-fill) dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 11px; }
 .record-shell :is(.record-line, .record-section, .stat-chip-fill) .chip {
   min-height: 0;
@@ -1247,13 +1261,6 @@ a.album-link:is(:hover, :focus-visible) { text-decoration: none; }
   .game-shop-body { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .game-shop-rows { max-height: min(32dvh, 220px); }
   .vending-detail { max-width: none; }
-}
-
-@media (max-width: 400px) {
-  .record-shell :is(.attribute-wide, .stat-chip-wide, .stat-chip-double) {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 2px;
-  }
 }
 
 html:has(.story-player) { overflow: hidden; scrollbar-gutter: auto; }
