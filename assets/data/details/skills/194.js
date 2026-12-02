@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/194"] = {"actions":[{"image":"assets/images/combat-preview/skill-194-23.webp","label":"生命之歌","group":"招式","background":"assets/images/combat-preview/back-bk080.webp","scene":"PERI2","position":[10,28]}],"genderAffinity":{"無":100,"男":100,"女":100}};

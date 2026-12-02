@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["BELL1"] = {"lines":[["高天翔","『 嗯～～， 蹲式的。』",null]],"conversations":[["高天翔： 嗯～～， 蹲式的。","調查時",[0],[[]],"dialogue-1"]],"npcs":[],"objects":[[1,6,8,"正治",[1,1926,645,13,29],[],[[]],[-9,-14]],[2,10,11,"相關對話",null,[0],[[]]]],"layout":{"destinations":[[6,15,0,[[6,15]],[0],["BELL3F","鐘塔3F",[6,8],0]]],"pickups":[],"mapStates":[]}};

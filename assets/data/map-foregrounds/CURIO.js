@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["CURIO"] = {"size":[350,280],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,50,95,275,165,"assets/images/map-foregrounds/c6c27983404827c73c72a784.webp"]],"states":{}};

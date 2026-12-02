@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["BELL23F"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[9,9,0,[[9,9],[10,9]],[0],["BELL12F","鐘塔1F",[9,8],0]],[6,7,0,[[5,7],[6,7],[7,7]],[1],["BELL3F","鐘塔3F",[19,10],0]]],"pickups":[],"mapStates":[]}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/120"] = {"actions":[{"image":"assets/images/combat-preview/skill-120-25.webp","label":"連環屁","group":"招式","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","encounter":"異珍堂1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

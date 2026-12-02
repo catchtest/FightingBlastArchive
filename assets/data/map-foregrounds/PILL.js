@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["PILL"] = {"size":[375,340],"depths":[10000,20000],"characters":{},"events":{"7":1,"9":1},"tiles":[[20000,0,0,50,124,275,176,"assets/images/map-foregrounds/db88f34aab9438bb80fc486f.webp"]],"states":{}};

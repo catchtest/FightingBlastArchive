@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["SCREW3"] = {"size":[725,680],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,150,119,362,301,"assets/images/map-foregrounds/71dfc5aae21cdb24e23ad962.webp"],[20000,0,0,512,296,63,124,"assets/images/map-foregrounds/fff2ed19962907f9afaa8d8c.webp"]],"states":{}};

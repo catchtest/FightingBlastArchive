@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["CLUB6"] = {"size":[425,400],"depths":[10000,20000],"characters":{"9,9":1},"events":{},"tiles":[[20000,0,0,125,146,225,214,"assets/images/map-foregrounds/8edb0bf5ddee2c8ceb6a05bb.webp"]],"states":{}};

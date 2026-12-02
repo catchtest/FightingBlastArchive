@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["items/23"] = {"actions":[{"image":"assets/images/combat-preview/item-019.webp","label":"禮記","group":"道具","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL23F","encounter":"鐘塔1"}],"affinities":{"打擊":100,"斬擊":100,"亂舞":100,"突進":100,"能量":100,"出血":100,"麻痺":100,"震驚":100,"混亂":100,"輔助":100},"genderAffinity":{"無":100,"男":100,"女":100}};

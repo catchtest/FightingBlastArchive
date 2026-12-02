@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/187"] = {"actions":[{"image":"assets/images/combat-preview/skill-187-18.webp","label":"霧氣速度","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/130"] = {"actions":[{"image":"assets/images/combat-preview/skill-130-34.webp","label":"氣爆攻擊","group":"招式","background":"assets/images/combat-preview/back-bk240.webp","scene":"MDORM36","encounter":"研究基地4"}],"genderAffinity":{"無":100,"男":100,"女":100}};

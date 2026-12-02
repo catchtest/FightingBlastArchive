@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["SPI11"] = {"size":[575,460],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,162,325,178,"assets/images/map-foregrounds/be8611d0ed42b1f9d195a115.webp"]],"states":{}};

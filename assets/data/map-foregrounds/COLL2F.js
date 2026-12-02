@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["COLL2F"] = {"size":[550,520],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,116,219,396,261,"assets/images/map-foregrounds/82bd047cd47b96098bdea895.webp"],[20000,0,0,512,344,13,136,"assets/images/map-foregrounds/610e7c236cfccd1cf6309fcb.webp"]],"states":{}};

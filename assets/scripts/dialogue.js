@@ -1,8 +1,16 @@
 'use strict';
 
-window.loadSchoolDialogueFont = async function (loadScript) {
-  await loadScript('assets/data/story-font.js');
-  await window.schoolStoryFont.load();
+let schoolDialogueFont;
+window.loadSchoolDialogueFont = function () {
+  if (!schoolDialogueFont) {
+    const url = new URL('assets/fonts/SchoolWord.woff2', document.baseURI);
+    const font = new FontFace('School Word', `url("${url}") format("woff2")`);
+    schoolDialogueFont = font.load().then(() => document.fonts.add(font)).catch(error => {
+      schoolDialogueFont = undefined;
+      throw error;
+    });
+  }
+  return schoolDialogueFont;
 };
 
 window.createSchoolTalk = function (host, portraitMarkup, next) {

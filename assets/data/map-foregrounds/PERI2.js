@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["PERI2"] = {"size":[475,640],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,152,242,246,238,"assets/images/map-foregrounds/22888bde073e8a781222ec34.webp"],[20000,0,0,125,517,300,63,"assets/images/map-foregrounds/cc2d42dfeb4f750f03f2e233.webp"]],"states":{}};

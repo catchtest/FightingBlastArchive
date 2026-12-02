@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["ESCH3FW"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[14,17,0,[[14,17],[15,17]],[0],["ESCH3F","東校舍3F",[33,12],0],[["ESCH3F","東校舍3F",[33,12],0,[["不符合（東校舍爆破 == ON）"]]],["ESCH3FB","東校舍3F",[33,12],0,[["東校舍爆破 == ON"]]]]]],"pickups":[],"mapStates":[]}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/132"] = {"actions":[{"image":"assets/images/combat-preview/skill-132-41.webp","label":"武神流-黑漩渦","group":"招式","background":"assets/images/combat-preview/back-bk141.webp","scene":"AIRP1","position":[85,15]}],"genderAffinity":{"無":100,"男":100,"女":100}};

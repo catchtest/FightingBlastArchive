@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/174"] = {"actions":[{"image":"assets/images/combat-preview/skill-174-02.webp","label":"特殊醫療","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"拷問室1","level":26}],"genderAffinity":{"無":100,"男":100,"女":100}};

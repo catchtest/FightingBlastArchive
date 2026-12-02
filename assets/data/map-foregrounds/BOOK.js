@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["BOOK"] = {"size":[350,360],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,25,80,300,240,"assets/images/map-foregrounds/fff631ac76be9e395a7de6a9.webp"]],"states":{}};

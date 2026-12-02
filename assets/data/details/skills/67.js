@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/67"] = {"actions":[{"image":"assets/images/combat-preview/skill-067-60.webp","label":"蠍斯底里","group":"招式","background":"assets/images/combat-preview/back-bk290.webp","scene":"WILD1","encounter":"熱帶雨林1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

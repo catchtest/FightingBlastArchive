@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/110"] = {"actions":[{"image":"assets/images/combat-preview/skill-110-10.webp","label":"全速攻擊","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"救人1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/29"] = {"actions":[{"image":"assets/images/combat-preview/skill-029-70.webp","label":"快樂元宵節","group":"招式","background":"assets/images/combat-preview/back-bk340.webp","scene":"MOU21","encounter":"強化人間3"}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,15 +1,14 @@
 'use strict';
 
-window.loadSchoolForegrounds = function (scene, loadScript) {
-  const index = window.SCHOOL_MAP_FOREGROUNDS;
-  if (index && index[scene] === null) {
-    return loadScript(`assets/data/map-foregrounds/${encodeURIComponent(scene)}.js`);
-  }
+window.schoolForegroundImage = function (id) {
+  return `assets/images/map-foregrounds/${id}.webp`;
 };
 
 window.schoolForegroundTiles = function (scene, background) {
   const row = window.SCHOOL_MAP_FOREGROUNDS?.[scene];
-  return row?.states[background] ?? row?.tiles ?? [];
+  const mapImages = 'assets/images/maps/';
+  const state = background?.startsWith(mapImages) ? background.slice(mapImages.length) : '';
+  return row?.states[state] ?? row?.tiles ?? [];
 };
 
 window.schoolForegroundStyle = function (depth, mode, power) {

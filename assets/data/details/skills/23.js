@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/23"] = {"actions":[{"image":"assets/images/combat-preview/skill-023-70.webp","label":"焰流衝擊波","group":"招式","background":"assets/images/combat-preview/back-bk340.webp","scene":"MOU21","encounter":"強化人間3"}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/0"] = {"actions":[{"image":"assets/images/combat-preview/skill-000-00.webp","label":"無想流亂舞","group":"招式","background":"assets/images/combat-preview/back-bk230.webp","scene":"N_SHOP","encounter":"小混混2","level":12}],"genderAffinity":{"無":100,"男":100,"女":100}};

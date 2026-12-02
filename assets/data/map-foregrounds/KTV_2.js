@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["KTV_2"] = {"size":[225,280],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,75,203,75,37,"assets/images/map-foregrounds/30c00e6b927d44f34b6ec5fa.webp"]],"states":{}};

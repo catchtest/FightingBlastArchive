@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/136"] = {"actions":[{"image":"assets/images/combat-preview/skill-136-46.webp","label":"回復活力","group":"招式","background":"assets/images/combat-preview/back-bk030.webp","scene":"GOV1","position":[13,8]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/147"] = {"actions":[{"image":"assets/images/combat-preview/skill-147-53.webp","label":"鬼上身(降攻擊力)","group":"招式","background":"assets/images/combat-preview/back-bk080.webp","scene":"PERI2","position":[10,28]}],"genderAffinity":{"無":100,"男":100,"女":100}};

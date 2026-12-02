@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/50"] = {"actions":[{"image":"assets/images/combat-preview/skill-050-05.webp","label":"光速鞭","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1","level":30}],"genderAffinity":{"無":100,"男":110,"女":90}};

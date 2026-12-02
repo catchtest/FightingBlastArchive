@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["RECE"] = {"size":[300,260],"depths":[10000,20000],"characters":{"2,3":1},"events":{},"tiles":[[20000,0,0,25,83,250,137,"assets/images/map-foregrounds/d2192dedf077faf88813a22a.webp"]],"states":{}};

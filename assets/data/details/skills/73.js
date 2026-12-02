@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/73"] = {"actions":[{"image":"assets/images/combat-preview/skill-073-04.webp","label":"ShockWave","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1","level":28}],"genderAffinity":{"無":100,"男":100,"女":100}};

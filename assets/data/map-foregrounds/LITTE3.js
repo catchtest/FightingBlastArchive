@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["LITTE3"] = {"size":[575,440],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,150,234,350,146,"assets/images/map-foregrounds/e5d3450541430390c174c5ff.webp"]],"states":{}};

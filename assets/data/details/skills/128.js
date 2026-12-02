@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/128"] = {"actions":[{"image":"assets/images/combat-preview/skill-128-31.webp","label":"吸血榨","group":"招式","background":"assets/images/combat-preview/back-bk280.webp","scene":"TREE","position":[10,12]}],"genderAffinity":{"無":100,"男":100,"女":100}};

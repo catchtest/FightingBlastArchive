@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["HOME3"] = {"lines":[["高天翔","『 嗯～～， 座式的。』",null]],"conversations":[["高天翔： 嗯～～， 座式的。","調查時",[0],[[]],"dialogue-1"]],"npcs":[],"objects":[[1,5,7,"相關對話",null,[0],[[]]]],"layout":{"destinations":[[2,2,0,[[2,2]],[0],["HOME2","臥室",[6,9],0]]],"pickups":[],"mapStates":[]}};

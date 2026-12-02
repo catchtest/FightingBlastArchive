@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/46"] = {"actions":[{"image":"assets/images/combat-preview/skill-046-03.webp","label":"高級軍事醫療","group":"招式","background":"assets/images/combat-preview/back-bk320.webp","scene":"SCREW1","encounter":"螺旋塔1","level":37}],"genderAffinity":{"無":100,"男":100,"女":200}};

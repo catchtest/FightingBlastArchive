@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["COLL1F"] = {"size":[550,520],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,115,213,397,267,"assets/images/map-foregrounds/6f150257cace5774c154990f.webp"],[20000,0,0,512,453,13,27,"assets/images/map-foregrounds/665ddd6bbe9abd4f2d5e4b6b.webp"]],"states":{}};

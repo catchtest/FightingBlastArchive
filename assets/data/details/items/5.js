@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["items/5"] = {"actions":[{"image":"assets/images/combat-preview/item-005.webp","label":"百萬噸拳套","group":"道具","background":"assets/images/combat-preview/back-bk130.webp","scene":"BEAK3","position":[16,6]}],"affinities":{"打擊":100,"斬擊":100,"亂舞":100,"突進":100,"能量":100,"出血":100,"麻痺":100,"震驚":100,"混亂":100,"輔助":100},"genderAffinity":{"無":100,"男":100,"女":100}};

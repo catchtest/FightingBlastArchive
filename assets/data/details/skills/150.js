@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/150"] = {"actions":[{"image":"assets/images/combat-preview/skill-150-55.webp","label":"魔光衝","group":"招式","background":"assets/images/combat-preview/back-bk020.webp","scene":"CLUB1FN","position":[20,13]}],"genderAffinity":{"無":100,"男":100,"女":100}};

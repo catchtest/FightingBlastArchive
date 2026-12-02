@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/122"] = {"actions":[{"image":"assets/images/combat-preview/skill-122-29.webp","label":"訃雲咒","group":"招式","background":"assets/images/combat-preview/back-bk320.webp","scene":"SCREW1","encounter":"螺旋塔1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

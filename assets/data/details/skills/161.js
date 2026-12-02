@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/161"] = {"actions":[{"image":"assets/images/combat-preview/skill-161-59.webp","label":"書報夾攻擊2","group":"招式","background":"assets/images/combat-preview/back-bk200.webp","scene":"CLUB3F","position":[8,19]}],"genderAffinity":{"無":100,"男":100,"女":100}};

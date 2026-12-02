@@ -22,7 +22,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const spriteData = window.SCHOOL_SPRITES || {};
   const { h, local, sheetFor, sprite, img } = window.createSchoolImages(spriteData);
   const sceneSprites = window.SCHOOL_SCENES = Object.create(null);
-  const spriteScenes = new Set(spriteData.sceneIds || []);
+  const sceneBundles = window.SCHOOL_SCENE_BUNDLES = Object.create(null);
+  const sceneAreas = new Map(Object.entries(spriteData.sceneBundles || {}).flatMap(([area, ids]) => ids.map(id => [id, area])));
   const sceneLoads = new Map();
   const topics = ['maps', 'characters', 'enemies', 'items', 'skills', 'gallery'].map(key => {
     const anchor = document.querySelector(`#navigation [data-page-link="${key}"]`);
@@ -101,7 +102,6 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     skills: [...skills].sort(compareSkills),
     gallery: people.filter(person => portraitImages(person).length) };
   const indexes = { maps: sceneIndex, characters: personIndex, enemies: enemyIndex, items: itemIndex, skills: skillIndex };
-  const detailIds = Object.fromEntries(Object.entries(archive.detailIds || {}).map(([section, ids]) => [section, new Set(ids)]));
   const layoutIds = new Set(archive.layoutIds || []);
   const campus = sceneIndex.get(String(archive.featured?.scene)) || scenes.find(scene => scene.image);
 
@@ -628,19 +628,24 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   }
 
   function loadSceneSprites(id) {
-    if (!spriteScenes.has(id)) return;
+    const area = sceneAreas.get(id);
+    if (!area) return;
     if (sceneLoads.has(id)) return sceneLoads.get(id);
-    const loaded = loadScript(`assets/data/scenes/${encodeURIComponent(id)}.js`).then(() => {
-      const data = sceneSprites[id];
-      const lines = data.lines.map(([speaker, text, portrait, shop]) => ({ speaker, text, portrait, shop }));
+    const loaded = loadScript(`assets/data/scenes/${area}.js`).then(() => {
+      const { strings, scenes } = sceneBundles[area];
+      const data = scenes[id];
+      const text = value => Number.isInteger(value) ? strings[value] : value;
+      const lines = data.lines.map(([speaker, dialogue, portrait, shop]) =>
+        ({ speaker: text(speaker), text: text(dialogue), portrait, shop }));
       // Keep these field orders in sync with sprite_data.py.
       const unpack = (row, fields) => Array.isArray(row)
         ? Object.fromEntries(row.map((value, index) => [fields[index], value])) : row;
       const conversations = data.conversations.map(row => {
         const group = unpack(row, ['title', 'group', 'lines', 'periods', 'id']);
-        return { ...group, lines: group.lines.map(index => lines[index]) };
+        return { ...group, title: text(group.title), group: text(group.group), id: text(group.id),
+          lines: group.lines.map(index => lines[index]) };
       });
-      const actor = row => ({ ...row, conversations: row.conversations.map(index => conversations[index]) });
+      const actor = row => ({ ...row, name: text(row.name), conversations: row.conversations.map(index => conversations[index]) });
       const npcs = data.npcs.map(row => actor(unpack(row, ['x', 'y', 'name', 'rect', 'offset', 'conversations', 'periods', 'blocks'])));
       const objects = data.objects.map(row =>
         actor(unpack(row, ['event', 'x', 'y', 'name', 'rect', 'conversations', 'periods', 'offset', 'animation'])));
@@ -906,8 +911,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     if (!local(scene.image) || !width || !height) return null;
     const edgeColor = mapEdgeColors[scene.image];
     const backdrop = edgeColor ? ` style="--map-edge-color:${edgeColor}"` : '';
-    const foreground = window.schoolForegroundTiles(scene.id, scene.image).map(([depth, mode, power, x, y, w, heightOfTile, image]) =>
-      `<img class="atlas-foreground" alt="" width="${w}" height="${heightOfTile}" decoding="async" data-image-src="${h(image)}"
+    const foreground = window.schoolForegroundTiles(scene.id, scene.image).map(([depth, mode, power, x, y, w, heightOfTile, id]) =>
+      `<img class="atlas-foreground" alt="" width="${w}" height="${heightOfTile}" decoding="async" data-image-src="${h(window.schoolForegroundImage(id))}"
         style="left:${x / width * 100}%;top:${y / height * 100}%;width:${w / width * 100}%;height:${heightOfTile / height * 100}%;${window.schoolForegroundStyle(depth, mode, power)}">`).join('');
     return {
       width, height, tileWidth, tileHeight,
@@ -1183,28 +1188,42 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return null;
   }
 
-  async function loadDetail(section, id, record) {
-    const key = String(id);
-    if (record?.detailPreset !== undefined) {
-      Object.assign(record, archive.detailPresets[record.detailPreset]);
-      delete record.detailPreset;
-      return;
+  function unpackDetails({ strings, records, itemSources }) {
+    const literal = text => text.startsWith('~/') ? `assets/images/combat-preview/${text.slice(2)}.webp`
+      : text.startsWith('~~') ? text.slice(1) : text;
+    const pool = strings.map(literal);
+    function decode(value) {
+      if (typeof value === 'string') return /^~[0-9]+$/.test(value) ? pool[Number(value.slice(1))] : literal(value);
+      if (Array.isArray(value)) return value.map(decode);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, row]) => [key, decode(row)]));
+      }
+      return value;
     }
-    if (!record || !detailIds[section]?.has(key)) return;
-    const name = `${section}/${key}`;
-    const records = window.SCHOOL_DETAILS ??= Object.create(null);
-    await loadScript(`assets/data/details/${section}/${encodeURIComponent(key)}.js`);
-    if (!records[name]) throw new Error(`Missing archive detail: ${name}`);
-    Object.assign(record, records[name]);
+    return { records: decode(records), itemSources: decode(itemSources) };
+  }
+
+  let detailData;
+  async function loadDetails() {
+    if (!detailData) {
+      await loadScript('assets/data/details.js');
+      detailData ??= unpackDetails(window.SCHOOL_DETAILS);
+    }
+    return detailData;
+  }
+
+  function applyDetail(record, records) {
+    if (record?.detailIndex === undefined) return;
+    const detail = records[record.detailIndex];
+    if (!detail) throw new Error(`Missing archive detail: ${record.id}`);
+    Object.assign(record, detail);
+    delete record.detailIndex;
   }
 
   let itemSourcesLoaded = false;
-  async function loadItemSources() {
+  function applyItemSources(itemSources) {
     if (itemSourcesLoaded) return;
-    await loadScript('assets/data/details/item-sources.js');
-    if (itemSourcesLoaded) return;
-    if (!window.SCHOOL_ITEM_SOURCES) throw new Error('Missing item sources');
-    for (const [id, sources] of Object.entries(window.SCHOOL_ITEM_SOURCES)) {
+    for (const [id, sources] of Object.entries(itemSources)) {
       const item = itemIndex.get(id);
       if (item) item.sources = sources;
     }
@@ -1223,22 +1242,21 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     if (scene) {
       try {
         const sceneReady = Promise.resolve(loadSceneSprites(scene.id)).then(() => preloadMap(mapImage(scene, currentMapFlags())));
-        await Promise.all([sceneReady, window.loadSchoolForegrounds(scene.id, loadScript), window.loadSchoolDialogueFont(loadScript)]);
+        await Promise.all([sceneReady, window.loadSchoolDialogueFont()]);
       } catch {
         return false;
       }
       return;
     }
     const record = indexes[category]?.get(String(id));
-    if (!record || !archive.detailIds) return;
-    const pending = [loadDetail(category, id, record)];
-    if (category === 'items' || category === 'characters') pending.push(loadItemSources());
+    if (!record || !archive.detailBundle) return;
+    const { records, itemSources } = await loadDetails();
+    applyDetail(record, records);
+    if (category === 'items' || category === 'characters') applyItemSources(itemSources);
     if (category === 'characters') {
       const battle = record.combat ?? record.enemy;
-      const battleSection = combatRecords.some(actor => String(actor.id) === String(battle)) ? 'combat' : 'enemies';
-      pending.push(loadDetail(battleSection, battle, actors.get(String(battle))));
+      applyDetail(actors.get(String(battle)), records);
     }
-    await Promise.all(pending);
   }
 
   function mount(category, id, prepared) {

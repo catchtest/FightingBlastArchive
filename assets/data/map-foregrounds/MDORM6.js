@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["MDORM6"] = {"size":[475,320],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,201,300,79,"assets/images/map-foregrounds/95ab1b7b291bd22b599268ad.webp"]],"states":{}};

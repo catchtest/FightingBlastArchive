@@ -53,6 +53,25 @@
   const sectionPaths = new Map([...navLinks]
     .map(([section, anchor]) => [section, anchor.getAttribute('href') ?? anchor.dataset.navHref]));
   const archiveRoot = new URL('./', document.baseURI);
+  const dataPath = new URL('assets/data/', archiveRoot).pathname;
+  const dataTables = {
+    'catalog.js': 'ARCHIVE', 'sprite-data.js': 'SCHOOL_SPRITES', 'details.js': 'SCHOOL_DETAILS',
+    'encounters.js': 'SCHOOL_ENCOUNTERS', 'map-tiles.js': 'SCHOOL_MAP_TILES',
+    'map-foregrounds.js': 'SCHOOL_MAP_FOREGROUNDS', 'story-index.js': 'SCHOOL_STORY_INDEX',
+    'save-editor.js': 'SCHOOL_SAVE_DATA'
+  };
+  window.schoolData = data => {
+    const path = new URL(document.currentScript.src).pathname;
+    const file = path.startsWith(dataPath) ? path.slice(dataPath.length) : '';
+    if (Object.hasOwn(dataTables, file)) {
+      window[dataTables[file]] = data;
+      return;
+    }
+    const chunk = /^(scenes|story)\/([\w-]+)\.js$/.exec(file);
+    if (!chunk) throw new Error(`Unknown archive data file: ${path}`);
+    const table = chunk[1] === 'scenes' ? 'SCHOOL_SCENE_BUNDLES' : 'SCHOOL_STORY_CHAPTERS';
+    (window[table] ??= Object.create(null))[chunk[2]] = data;
+  };
   const sectionsByPath = new Map([...sectionPaths].map(([section, path]) => [new URL(path, archiveRoot).pathname, section]));
   const isFile = location.protocol === 'file:';
   const pages = new Map();

@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["BELL12F"] = {"size":[375,360],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,134,200,186,"assets/images/map-foregrounds/5a27fbc4b0ef20ac14352116.webp"]],"states":{}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["items/116"] = {"actions":[{"image":"assets/images/combat-preview/item-115.webp","label":"汽水","group":"道具","background":"assets/images/combat-preview/back-bk270.webp","scene":"JUNG5","encounter":"樹海1"}],"genderAffinity":{"無":80,"男":100,"女":100}};

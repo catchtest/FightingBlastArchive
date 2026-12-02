@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/9"] = {"actions":[{"image":"assets/images/combat-preview/skill-009-64.webp","label":"地雷震","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI8","encounter":"研究基地3"}],"genderAffinity":{"無":100,"男":100,"女":100}};

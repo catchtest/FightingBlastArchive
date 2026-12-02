@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/164"] = {"actions":[{"image":"assets/images/combat-preview/skill-164-61.webp","label":"爆裂咬","group":"招式","background":"assets/images/combat-preview/back-bk290.webp","scene":"WILD1","encounter":"熱帶雨林1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

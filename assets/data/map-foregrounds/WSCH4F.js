@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["WSCH4F"] = {"size":[550,960],"depths":[10000,20000],"characters":{},"events":{"3":1},"tiles":[[20000,0,0,200,145,100,339,"assets/images/map-foregrounds/acb227d734a18cfe25f52d3a.webp"],[20000,0,0,150,745,200,115,"assets/images/map-foregrounds/065ee5ac39803176c1c1c153.webp"]],"states":{}};

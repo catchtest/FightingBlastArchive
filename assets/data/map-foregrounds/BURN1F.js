@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["BURN1F"] = {"size":[375,460],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,225,240,25,25,"assets/images/map-foregrounds/83b31f225390834891d7cf93.webp"]],"states":{}};

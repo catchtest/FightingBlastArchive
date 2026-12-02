@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/8"] = {"actions":[{"image":"assets/images/combat-preview/skill-008-33.webp","label":"瞬犬殺","group":"招式","background":"assets/images/combat-preview/back-bk050.webp","scene":"SCH_C","position":[23,42]}],"genderAffinity":{"無":100,"男":100,"女":100}};

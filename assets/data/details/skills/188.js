@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/188"] = {"actions":[{"image":"assets/images/combat-preview/skill-188-18.webp","label":"定時炸彈","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -19,6 +19,34 @@
   const fileSize = payloadSize + 4;
   const statWords = [0, 1, 2, 3, 4, 6, 8];
   const statNames = ['攻擊力', '防禦力', '速度', '精神力', '運氣', '最大 HP', '最大 TP'];
+  const maskDigits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+
+  function unpackMask(width, height, encoded) {
+    const size = width * height;
+    const blocked = new Uint8Array(Math.ceil(size / 8));
+    let cell = 0, run = 0, factor = 1, closed = false;
+    function advance(end) {
+      if (end > size) throw new Error('無效的地圖通行遮罩。');
+      if (closed) for (; cell < end; cell++) blocked[cell >> 3] |= 1 << (cell & 7);
+      cell = end;
+      closed = !closed;
+    }
+    for (const char of encoded) {
+      const digit = maskDigits.indexOf(char);
+      if (digit < 0 || factor > Math.max(1, size)) throw new Error('無效的地圖通行遮罩。');
+      run += (digit & 31) * factor;
+      if (digit >= 32) {
+        factor *= 32;
+      } else {
+        advance(cell + run);
+        run = 0;
+        factor = 1;
+      }
+    }
+    if (factor !== 1) throw new Error('無效的地圖通行遮罩。');
+    advance(size);
+    return { width, height, blocked };
+  }
 
   function number(value, min, max, name) {
     if (!Number.isInteger(value) || value < min || value > max) {
@@ -34,7 +62,7 @@
   window.createSchoolSaveFormat = data => {
     const scenes = new Map(data.scenes.map(([id, name, category, layers, arrivals, saveable]) =>
       [id, { id, name, category, layers, arrivals, saveable }]));
-    const masks = data.masks.map(([width, height, encoded]) => ({ width, height, blocked: atob(encoded) }));
+    const masks = data.masks.map(([width, height, encoded]) => unpackMask(width, height, encoded));
     const levelLimit = data.exp.length;
 
     const flagOn = (flags, index) => Boolean(flags[index >> 3] & (1 << (index & 7)));
@@ -56,7 +84,7 @@
       if (!layer?.enabled || !Number.isInteger(x) || !Number.isInteger(y) ||
           x < 0 || x >= layer.width || y < 0 || y >= layer.height) return false;
       const cell = y * layer.width + x;
-      return !(layer.blocked.charCodeAt(cell >> 3) & (1 << (cell & 7)));
+      return !(layer.blocked[cell >> 3] & (1 << (cell & 7)));
     }
 
     function arrivalsFor(state, id) {

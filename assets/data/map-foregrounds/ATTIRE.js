@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["ATTIRE"] = {"size":[475,380],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,75,79,325,261,"assets/images/map-foregrounds/1693eaa29091b33dbc75b5d4.webp"]],"states":{}};

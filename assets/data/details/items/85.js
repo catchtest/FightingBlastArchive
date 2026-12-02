@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["items/85"] = {"actions":[{"image":"assets/images/combat-preview/item-025.webp","label":"所羅門王的戒指","group":"道具","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL23F","encounter":"鐘塔1"}],"affinities":{"打擊":100,"斬擊":100,"亂舞":100,"突進":100,"能量":90,"出血":70,"麻痺":70,"震驚":70,"混亂":70,"輔助":50},"genderAffinity":{"無":100,"男":100,"女":100}};

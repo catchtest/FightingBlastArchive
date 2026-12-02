@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/183"] = {"actions":[{"image":"assets/images/combat-preview/skill-183-72.webp","label":"冷凍彈","group":"招式","background":"assets/images/combat-preview/back-bk190.webp","scene":"COLL3F","position":[12,10]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["TUN6"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[4,27,0,[[2,27],[3,27],[4,27],[5,27],[6,27],[7,27]],[0],["TUN3","地下鐵廢線",[4,2],0]],[4,1,0,[[4,1],[5,1]],[1],["TUN31","地下鐵廢線",[4,18],0]]],"pickups":[],"mapStates":[]}};

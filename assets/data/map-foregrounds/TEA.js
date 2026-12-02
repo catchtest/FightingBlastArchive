@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["TEA"] = {"size":[525,400],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,50,60,375,300,"assets/images/map-foregrounds/f41b92f1f4abec022dc84e5c.webp"]],"states":{}};

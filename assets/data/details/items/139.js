@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["items/139"] = {"actions":[{"image":"assets/images/combat-preview/item-139.webp","label":"維他命Ｃ","group":"道具","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["AIRP1"] = {"size":[2675,780],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,2498,581,27,39,"assets/images/map-foregrounds/128cb534203fac008cd0632b.webp"]],"states":{}};

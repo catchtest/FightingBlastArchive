@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/178"] = {"actions":[{"image":"assets/images/combat-preview/skill-178-00.webp","label":"無想流天龍亂舞","group":"招式","background":"assets/images/combat-preview/back-bk320.webp","scene":"SCREW1","encounter":"螺旋塔1","level":37}],"genderAffinity":{"無":100,"男":100,"女":100}};

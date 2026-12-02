@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/2"] = {"actions":[{"image":"assets/images/combat-preview/skill-002-47.webp","label":"十字斬","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL12F","encounter":"風紀委員4"}],"genderAffinity":{"無":100,"男":100,"女":100}};

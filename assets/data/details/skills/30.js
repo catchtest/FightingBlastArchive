@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/30"] = {"actions":[{"image":"assets/images/combat-preview/skill-030-62.webp","label":"猛毒飛沫","group":"招式","background":"assets/images/combat-preview/back-bk270.webp","scene":"JUNG1","encounter":"樹海1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

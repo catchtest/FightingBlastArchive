@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/81"] = {"actions":[{"image":"assets/images/combat-preview/skill-081-01.webp","label":"奧義-日輪斬","group":"招式","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55]}],"genderAffinity":{"無":100,"男":100,"女":100}};

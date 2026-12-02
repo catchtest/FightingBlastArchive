@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["SWIM2"] = {"size":[975,540],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,425,452,87,28,"assets/images/map-foregrounds/c4a9ed130ca1152e38534d33.webp"],[20000,0,0,512,40,438,440,"assets/images/map-foregrounds/83e4b70992da1fd6b52c0cc6.webp"]],"states":{}};

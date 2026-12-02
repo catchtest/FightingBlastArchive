@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/142"] = {"actions":[{"image":"assets/images/combat-preview/skill-142-51.webp","label":"命中提升","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL23F","encounter":"鐘塔1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

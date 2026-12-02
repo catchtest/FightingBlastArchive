@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["GOV3"] = {"size":[475,840],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,0,143,325,369,"assets/images/map-foregrounds/e332955edfe10befcf360c27.webp"],[20000,0,0,0,512,150,15,"assets/images/map-foregrounds/f4d69ae1bdf0a41a97af967b.webp"]],"states":{}};

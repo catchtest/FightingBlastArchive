@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/33"] = {"actions":[{"image":"assets/images/combat-preview/skill-033-71.webp","label":"老爸亂舞","group":"招式","background":"assets/images/combat-preview/back-bk010.webp","scene":"N_SHOP","position":[52,54]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/39"] = {"actions":[{"image":"assets/images/combat-preview/skill-039-02.webp","label":"旋風上勾拳","group":"招式","background":"assets/images/combat-preview/back-bk080.webp","scene":"PERI2","position":[10,28],"level":22}],"genderAffinity":{"無":100,"男":100,"女":100}};

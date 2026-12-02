@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/92"] = {"actions":[{"image":"assets/images/combat-preview/skill-092-00.webp","label":"無想流快速拳","group":"招式","background":"assets/images/combat-preview/back-bk220.webp","scene":"TEST","position":[44,55]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/28"] = {"actions":[{"image":"assets/images/combat-preview/skill-028-63.webp","label":"音波拐","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI8","encounter":"研究基地1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

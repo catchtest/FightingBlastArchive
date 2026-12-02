@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/149"] = {"actions":[{"image":"assets/images/combat-preview/skill-149-54.webp","label":"芭蕾式颱風延髓斬","group":"招式","background":"assets/images/combat-preview/back-bk080.webp","scene":"PERI2","position":[10,28]}],"genderAffinity":{"無":100,"男":100,"女":100}};

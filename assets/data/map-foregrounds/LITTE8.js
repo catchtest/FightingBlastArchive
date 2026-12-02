@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["LITTE8"] = {"size":[625,440],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,155,387,225,"assets/images/map-foregrounds/95bde22e46b51945de764cee.webp"],[20000,0,0,512,155,63,214,"assets/images/map-foregrounds/eb3df529c3f9f0b3c15e051a.webp"]],"states":{}};

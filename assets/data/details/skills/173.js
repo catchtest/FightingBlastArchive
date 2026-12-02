@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/173"] = {"actions":[{"image":"assets/images/combat-preview/skill-173-00.webp","label":"無想流白鷺亂舞","group":"招式","background":"assets/images/combat-preview/back-bk050.webp","scene":"BELL2","position":[17,17],"level":16}],"genderAffinity":{"無":100,"男":100,"女":100}};

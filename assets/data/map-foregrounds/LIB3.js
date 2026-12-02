@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["LIB3"] = {"size":[475,380],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,180,300,160,"assets/images/map-foregrounds/8aabce44ab726b1b3981f2e8.webp"]],"states":{}};

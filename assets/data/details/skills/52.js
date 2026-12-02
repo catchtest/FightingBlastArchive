@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/52"] = {"actions":[{"image":"assets/images/combat-preview/skill-052-05.webp","label":"挑釁","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL12F","encounter":"焚化爐1","level":28}],"genderAffinity":{"無":100,"男":100,"女":100}};

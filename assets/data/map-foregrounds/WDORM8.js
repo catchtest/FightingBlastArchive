@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["WDORM8"] = {"size":[450,420],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,180,275,180,"assets/images/map-foregrounds/e052417bf16f0a9f077e1f5f.webp"]],"states":{}};

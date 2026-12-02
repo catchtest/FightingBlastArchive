@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["WSCH1FM"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[14,15,0,[[14,15],[15,15]],[0],["WSCH1F","西校舍1F",[49,11],0]]],"pickups":[],"mapStates":[]}};

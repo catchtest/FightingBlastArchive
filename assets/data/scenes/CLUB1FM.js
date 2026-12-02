@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["CLUB1FM"] = {"lines":[["高天翔","『走吧。』",[4,1234,0,154,185]]],"conversations":[["高天翔：走吧。","進入觸發區時",[0],[[]],"dialogue-1"]],"npcs":[],"objects":[],"layout":{"destinations":[[14,15,0,[[14,15],[15,15]],[0],["CLUB1F","社團大樓1F",[6,12],0]]],"pickups":[],"mapStates":[]}};

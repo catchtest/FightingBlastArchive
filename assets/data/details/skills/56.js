@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/56"] = {"actions":[{"image":"assets/images/combat-preview/skill-056-38.webp","label":"奧義-能量釋放波","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI10","position":[15,8]}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["BASCH2"] = {"size":[450,440],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,150,177,250,183,"assets/images/map-foregrounds/28cb857ac54a64679a65148f.webp"]],"states":{}};

@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["BEAK1"] = {"size":[475,380],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,142,325,178,"assets/images/map-foregrounds/260b28c15501b59ae07699da.webp"]],"states":{}};

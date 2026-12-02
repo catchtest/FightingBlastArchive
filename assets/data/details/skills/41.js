@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/41"] = {"actions":[{"image":"assets/images/combat-preview/skill-041-38.webp","label":"究極必殺","group":"招式","background":"assets/images/combat-preview/back-bk330.webp","scene":"SPI10","position":[15,8]}],"genderAffinity":{"無":100,"男":100,"女":100}};

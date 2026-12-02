@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/91"] = {"actions":[{"image":"assets/images/combat-preview/skill-091-28.webp","label":"狂暴1","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"圖書館1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

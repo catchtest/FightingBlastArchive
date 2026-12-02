@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["SCREW2"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[8,6,0,[[8,6]],[0],["SCREW1","螺旋塔",[7,6],0],[["SCREW1","螺旋塔",[7,6],0,[["不符合（整體變數64 >= 10）"]]],["SCREW4","螺旋塔",[19,13],0,[["整體變數64 >= 10"]]]]],[6,12,0,[[6,12]],[1],["SCREW1","螺旋塔",[7,12],0]]],"pickups":[],"mapStates":[]}};

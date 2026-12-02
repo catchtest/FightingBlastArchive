@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["BEAKR"] = {"size":[500,260],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,125,169,349,51,"assets/images/map-foregrounds/f07525acb41cdd5cb087a588.webp"]],"states":{}};

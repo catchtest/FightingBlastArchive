@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["PERI1"] = {"lines":[],"conversations":[],"npcs":[],"objects":[],"layout":{"destinations":[[10,29,0,[[10,29],[11,29]],[0],["ASTRO","天文館",[48,36],0]]],"pickups":[],"mapStates":[]}};

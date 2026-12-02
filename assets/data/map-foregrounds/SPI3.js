@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["SPI3"] = {"size":[600,880],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,150,100,325,220,"assets/images/map-foregrounds/918fb0c2d8f4eb503700cddb.webp"]],"states":{}};

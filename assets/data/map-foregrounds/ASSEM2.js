@@ -1,1 +1,0 @@
-window.SCHOOL_MAP_FOREGROUNDS["ASSEM2"] = {"size":[525,740],"depths":[10000,20000],"characters":{},"events":{},"tiles":[[20000,0,0,50,179,400,261,"assets/images/map-foregrounds/9472d53864fce35b26f9fa6c.webp"],[20000,0,0,50,573,425,107,"assets/images/map-foregrounds/74482cfe7a977f5be05a649c.webp"]],"states":{}};

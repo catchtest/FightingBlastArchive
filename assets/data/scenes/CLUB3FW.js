@@ -1,1 +1,0 @@
-window.SCHOOL_SCENES["CLUB3FW"] = {"lines":[["白芸雁","『久等了。』",[4,389,0,176,192]],["高天翔","『走吧。』",[4,1234,0,154,185]]],"conversations":[["白芸雁：久等了。","進入觸發區時",[0,1],[[]],"dialogue-1"]],"npcs":[],"objects":[],"layout":{"destinations":[[14,17,0,[[14,17],[15,17]],[0],["CLUB3F","社團大樓3F",[10,13],0]]],"pickups":[],"mapStates":[]}};

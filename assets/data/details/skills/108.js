@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/108"] = {"actions":[{"image":"assets/images/combat-preview/skill-108-08.webp","label":"高速必殺","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL23F","encounter":"鐘塔1"}],"genderAffinity":{"無":100,"男":100,"女":100}};

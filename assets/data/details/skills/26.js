@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/26"] = {"actions":[{"image":"assets/images/combat-preview/skill-026-44.webp","label":"流氓拳","group":"招式","background":"assets/images/combat-preview/back-bk240.webp","scene":"MDORM22","encounter":"小混混2"}],"genderAffinity":{"無":100,"男":120,"女":100}};

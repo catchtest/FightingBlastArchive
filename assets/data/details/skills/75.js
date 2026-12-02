@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/75"] = {"actions":[{"image":"assets/images/combat-preview/skill-075-04.webp","label":"AirSlash","group":"招式","background":"assets/images/combat-preview/back-bk060.webp","scene":"BELL23F","encounter":"鐘塔1","level":20}],"genderAffinity":{"無":100,"男":100,"女":100}};

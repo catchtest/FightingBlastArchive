@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/103"] = {"actions":[{"image":"assets/images/combat-preview/skill-103-01.webp","label":"奧義-絕氣合彈","group":"招式","background":"assets/images/combat-preview/back-bk320.webp","scene":"SCREW1","encounter":"螺旋塔1","level":39}],"genderAffinity":{"無":100,"男":100,"女":100}};

@@ -1,1 +1,0 @@
-window.SCHOOL_DETAILS["skills/40"] = {"actions":[{"image":"assets/images/combat-preview/skill-040-02.webp","label":"螺旋上勾拳","group":"招式","background":"assets/images/combat-preview/back-bk170.webp","scene":"SCH_A","encounter":"焚化爐1","level":30}],"genderAffinity":{"無":100,"男":100,"女":100}};
