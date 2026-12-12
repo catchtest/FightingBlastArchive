@@ -113,9 +113,8 @@
   const directoryPath = pathname => pathname.replace(/\/index\.html?$/, '/');
 
   function href(section, id) {
-    const path = sectionPaths.get(section === 'search' ? 'home' : section);
+    const path = sectionPaths.get(section);
     const page = isFile ? path + 'index.html' : path;
-    if (section === 'search') return `${page}?search=${encodeURIComponent(id || '')}`;
     return page + (hasId(id) ? `?id=${encodeURIComponent(id)}` : '');
   }
 
@@ -123,9 +122,7 @@
     if (target.protocol !== archiveRoot.protocol || target.host !== archiveRoot.host) return null;
     const section = sectionsByPath.get(directoryPath(target.pathname));
     if (!section) return null;
-    const search = section === 'home' && target.searchParams.has('search');
-    return { section, category: search ? 'search' : section,
-      id: target.searchParams.get(search ? 'search' : 'id'),
+    return { section, id: target.searchParams.get('id'),
       frame: target.searchParams.get('frame'), page: target.searchParams.get('page'),
       timeline: target.searchParams.get('timeline') };
   }
@@ -221,19 +218,33 @@
     return true;
   }
 
+  function showHomePortrait() {
+    const members = main.querySelectorAll('.home-party .roster-entry');
+    if (!members.length) return;
+    const member = members[Math.floor(Math.random() * members.length)];
+    const portrait = document.createElement('a');
+    portrait.className = 'home-portrait';
+    portrait.href = member.href;
+    const image = new Image();
+    image.alt = member.querySelector('.roster-name').textContent;
+    image.src = member.querySelector('img').src;
+    portrait.append(image);
+    main.querySelector('.home-cover').append(portrait);
+  }
+
   async function showPage(target, route, mode, restoreScroll = false, source = null) {
     const request = ++revision;
     if (!isFile) target.pathname = directoryPath(target.pathname);
     main.querySelector('[data-opening-story]')?.removeAttribute('data-opening-story');
-    const chapterLink = route.category === 'story' && source?.matches('.walkthrough-step h3 a') ? source : null;
+    const chapterLink = route.section === 'story' && source?.matches('.walkthrough-step h3 a') ? source : null;
     chapterLink?.setAttribute('data-opening-story', '');
     main.setAttribute('aria-busy', 'true');
     try {
-      const playingStory = route.category === 'story' && hasId(route.id);
-      const usesReader = !['home', 'walkthrough', 'music', 'story', 'save-editor'].includes(route.category);
+      const playingStory = route.section === 'story' && hasId(route.id);
+      const usesReader = !['home', 'walkthrough', 'music', 'story', 'save-editor'].includes(route.section);
       let [page, app] = await Promise.all([loadPage(route.section), usesReader ? loadReader() : null]);
       if (request !== revision) return;
-      const redirect = app?.redirect(route.category, route.id);
+      const redirect = app?.redirect(route.section, route.id);
       if (redirect) {
         target = new URL(href(redirect.section, redirect.id), archiveRoot);
         if (isFile) {
@@ -249,7 +260,7 @@
       const progress = playingStory && mode !== 'push' ? history.state?.storyPosition : null;
       const prepared = playingStory
         ? await window.prepareSchoolStory(route.id, route, progress, loadScript)
-        : await app?.prepare(route.category, route.id);
+        : await app?.prepare(route.section, route.id);
       if (request !== revision) return;
       if (target.href !== location.href && !updateAddress(target, mode !== 'push')) return;
       if (renderedAddress !== target.href) {
@@ -262,9 +273,9 @@
       if (!playingStory) returnFromStory = target.href;
       window.dispatchEvent(new Event('archive:navigate'));
       window.suspendSchoolMusic?.(playingStory);
-      document.body.dataset.page = route.category;
+      document.body.dataset.page = route.section;
       skipLink.href = new URL('#content', target).href;
-      const navLink = navLinks.get(route.category) ?? null;
+      const navLink = navLinks.get(route.section) ?? null;
       if (navLink !== activeNavLink) {
         if (activeNavLink) {
           activeNavLink.setAttribute('href', href(activeNavLink.dataset.pageLink));
@@ -282,17 +293,18 @@
         if (isFile) restoreFileLinks(main);
       }
       if (mode !== 'initial') window.scrollTo(0, 0);
-      const title = playingStory ? '劇情' : app?.mount(route.category, route.id, prepared);
+      const title = playingStory ? '劇情' : app?.mount(route.section, route.id, prepared);
       if (playingStory) window.renderSchoolStory({
         main, prepared, close: () => navigateArchive(returnFromStory || href('story'), true)
       });
-      if (route.category === 'music') window.mountSchoolMusic(main);
-      if (route.category === 'save-editor') window.mountSchoolSaveEditor(main, href);
-      if (route.category === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
+      if (route.section === 'home') showHomePortrait();
+      if (route.section === 'music') window.mountSchoolMusic(main);
+      if (route.section === 'save-editor') window.mountSchoolSaveEditor(main, href);
+      if (route.section === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
       document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;
       if (mode !== 'initial') {
         const savedScroll = mode === 'pop' || restoreScroll ? scrollPositions.get(target.href) : undefined;
-        const fragment = route.category === 'walkthrough' && target.hash
+        const fragment = route.section === 'walkthrough' && target.hash
           ? document.getElementById(target.hash.slice(1))
           : null;
         if (savedScroll) {
@@ -318,7 +330,6 @@
       if (request === revision) {
         chapterLink?.removeAttribute('data-opening-story');
         main.removeAttribute('aria-busy');
-        document.documentElement.removeAttribute('data-opening-search');
       }
     }
   }
@@ -343,11 +354,6 @@
   skipLink.addEventListener('click', event => {
     event.preventDefault();
     main.focus();
-  });
-  main.addEventListener('submit', event => {
-    if (event.defaultPrevented || !event.target.matches('.archive-search')) return;
-    const query = new FormData(event.target).get('search');
-    if (typeof query === 'string' && navigateArchive(href('search', query.trim()))) event.preventDefault();
   });
   document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

@@ -25,11 +25,10 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   const sceneBundles = window.SCHOOL_SCENE_BUNDLES = Object.create(null);
   const sceneAreas = new Map(Object.entries(spriteData.sceneBundles || {}).flatMap(([area, ids]) => ids.map(id => [id, area])));
   const sceneLoads = new Map();
-  const topics = ['maps', 'characters', 'enemies', 'items', 'skills', 'gallery'].map(key => {
+  const topicNames = new Map(['characters', 'enemies', 'items', 'skills', 'gallery'].map(key => {
     const anchor = document.querySelector(`#navigation [data-page-link="${key}"]`);
-    return { key, name: anchor.textContent.trim() };
-  });
-  const byTopic = new Map(topics.map(topic => [topic.key, topic]));
+    return [key, anchor.textContent.trim()];
+  }));
   const list = value => Array.isArray(value) ? value : [];
   const defined = value => value !== null && value !== undefined && value !== '';
   const skillPower = value => !defined(value) || Number(value) === 0 ? '—' : value;
@@ -97,18 +96,13 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return 0;
   }
   const itemOrder = new Map(['武器', '防具', '飾物'].map((kind, index) => [kind, index]));
-  const catalogs = { maps: scenes, characters: party, enemies,
+  const catalogs = { enemies,
     items: [...items].sort((a, b) => (itemOrder.get(a.fields?.['裝備種類']) ?? 3) - (itemOrder.get(b.fields?.['裝備種類']) ?? 3)),
     skills: [...skills].sort(compareSkills),
     gallery: people.filter(person => portraitImages(person).length) };
   const indexes = { maps: sceneIndex, characters: personIndex, enemies: enemyIndex, items: itemIndex, skills: skillIndex };
   const layoutIds = new Set(archive.layoutIds || []);
   const campus = sceneIndex.get(String(archive.featured?.scene)) || scenes.find(scene => scene.image);
-
-  function heading(title, additional = '') {
-    return `<header class="page-heading compact-heading"><h1>${h(title)}</h1>
-      ${additional ? `<p class="page-meta">${additional}</p>` : ''}</header>`;
-  }
 
   // Original SVG symbols for the archive, separate from the game's pixel art.
   const genderPaths = {
@@ -131,9 +125,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return visibleValue(record.fields?.['裝備種類']) || itemUseLabel(record.fields?.['使用屬性']);
   }
 
-  function sceneLink(id, className = '') {
+  function sceneLink(id) {
     const scene = sceneIndex.get(String(id));
-    return scene ? link('maps', id, titleOf(scene), className) : '';
+    return scene ? link('maps', id, titleOf(scene)) : '';
   }
 
   function card(section, record) {
@@ -278,7 +272,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   function recordTable(section, records) {
     const firstColumn = imageHeaders[section] ? 1 : 0;
-    return `<div class="record-table-wrap" tabindex="0" aria-label="${h(byTopic.get(section).name)}列表">
+    return `<div class="record-table-wrap" tabindex="0" aria-label="${h(topicNames.get(section))}列表">
       <table class="record-table record-table--${section}" data-section="${section}"><thead><tr>
         ${imageHeaders[section] ? `<th class="record-cell-visual" scope="col" aria-label="${imageHeaders[section]}"></th>` : ''}
         ${sortableHeading('名稱', 'name', firstColumn)}
@@ -324,26 +318,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     return searchable.get(section);
   }
 
-  function rosterCards(records, photoStyle = false) {
-    let photoSize = '';
-    if (photoStyle) {
-      const portraits = records.flatMap(person => [person.image || person.portrait, list(person.portraits)[1]])
-        .map(src => spriteData.images?.[src]).filter(Boolean);
-      photoSize = ` style="--roster-photo-width:${Math.max(192, ...portraits.map(rect => rect[3]))}px;--roster-photo-height:${Math.max(200, ...portraits.map(rect => rect[4]))}px"`;
-    }
-    return `<ul class="roster-grid"${photoSize}>${records.map(person => {
+  function renderRoster() {
+    const portraits = party.flatMap(person => [person.image || person.portrait, list(person.portraits)[1]])
+      .map(src => spriteData.images?.[src]).filter(Boolean);
+    const width = Math.max(192, ...portraits.map(rect => rect[3]));
+    const height = Math.max(200, ...portraits.map(rect => rect[4]));
+    const cards = party.map(person => {
       const name = titleOf(person);
       const portrait = img(person.image || person.portrait, '', 'loading="lazy" decoding="async"');
       const expression = img(list(person.portraits)[1], '', 'loading="lazy" decoding="async"');
       const photo = `<span class="roster-photo${expression ? ' roster-photo--expressive' : ''}"><span class="roster-portrait">${portrait}</span>${expression ? `<span class="roster-expression" aria-hidden="true">${expression}</span>` : ''}</span>`;
       return `<li><a class="roster-entry" href="${href('characters', person.id)}">
-        ${photoStyle ? `<figure class="person-photo roster-photo-card">${photo}<figcaption class="roster-name">${h(name)}</figcaption></figure>` : `${photo}<span class="roster-name">${h(name)}</span>`}
+        <figure class="person-photo roster-photo-card">${photo}<figcaption class="roster-name">${h(name)}</figcaption></figure>
       </a></li>`;
-    }).join('')}</ul>`;
-  }
-
-  function renderRoster() {
-    main.innerHTML = `<section class="roster binder-paper"><h1 class="roster-heading">${h(main.dataset.rosterTitle)}</h1>${rosterCards(catalogs.characters, true)}</section>`;
+    }).join('');
+    main.innerHTML = `<section class="roster binder-paper"><h1 class="roster-heading">${h(main.dataset.rosterTitle)}</h1>
+      <ul class="roster-grid" style="--roster-photo-width:${width}px;--roster-photo-height:${height}px">${cards}</ul></section>`;
   }
 
   function portraitImages(person) {
@@ -377,7 +367,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   function renderGallery() {
     main.innerHTML = `<article class="collection-paper binder-paper">
-      <div class="collection-toolbar"><h1 class="collection-title">${h(byTopic.get('gallery').name)}</h1>
+      <div class="collection-toolbar"><h1 class="collection-title">${h(topicNames.get('gallery'))}</h1>
         <form class="album-form filters" role="search"><label><span class="visually-hidden">搜尋角色</span><input type="search" placeholder="搜尋角色"></label></form>
       </div><div class="album-results"></div></article>`;
     const form = main.querySelector('.album-form');
@@ -394,7 +384,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   }
 
   function renderCollection(section) {
-    const topic = byTopic.get(section);
+    const topicName = topicNames.get(section);
     const data = catalogs[section];
     let view = collectionView(section);
     const facetFields = list(facets[section]).map(({ key, title, options: choices }) => {
@@ -403,9 +393,9 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         `<option value="${h(value)}">${h(key === 'userSide' ? skillSideLabel(value) : value)}</option>`).join('')}</select></label>` : '';
     }).join('');
     main.innerHTML = `<article class="collection-paper binder-paper"><div class="collection-toolbar">
-        <h1 class="collection-title">${h(topic.name)}</h1>
+        <h1 class="collection-title">${h(topicName)}</h1>
         <form class="collection-form filters" aria-label="篩選圖鑑">
-          <label class="filter-query"><span class="visually-hidden">搜尋${h(topic.name)}</span><input type="search" placeholder="搜尋${h(topic.name)}"></label>
+          <label class="filter-query"><span class="visually-hidden">搜尋${h(topicName)}</span><input type="search" placeholder="搜尋${h(topicName)}"></label>
           ${facetFields}
         </form>
         ${section !== 'skills' ? `<div class="view-switch" role="group" aria-label="顯示方式">
@@ -450,29 +440,6 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       });
     }
     update();
-  }
-
-  function renderSearch(query = '') {
-    const form = main.querySelector('.archive-search');
-    const terms = searchTerms(query);
-    const matches = topics.map(topic => ({
-      topic,
-      view: topic.key === 'gallery' ? 'gallery' : topic.key === 'maps' ? 'maps' : topic.key === 'characters' ? 'roster' : collectionView(topic.key),
-      records: terms.length ? searchIndex(topic.key).filter(([, text]) => terms.every(term => text.includes(term))).map(([record]) => record) : []
-    })).filter(({ records }) => records.length);
-    main.innerHTML = `${heading(main.dataset.searchTitle, h(query))}
-      ${matches.length ? matches.map(({ topic, view, records }) => {
-        const markup = view === 'gallery' ? photoGroups(records) : view === 'roster' ? rosterCards(records) : view === 'list' ? recordTable(topic.key, records) : view === 'maps' ?
-          `<div class="atlas-links">${records.map(record => sceneLink(record.id, 'chip')).join('')}</div>` :
-          `<div class="cards">${records.map(record => card(topic.key, record)).join('')}</div>`;
-        return `<section class="search-results-section" data-search-section="${topic.key}">
-          <h2>${h(topic.name)}</h2>${markup}</section>`;
-      }).join('') : notice(query ? '找不到符合條件的資料。' : '輸入關鍵字即可搜尋。')}`;
-    if (form) {
-      form.elements.search.value = query;
-      main.firstElementChild.after(form);
-    }
-    sortRecordTables(main);
   }
 
   const maps = scenes.filter(scene => local(scene.image));
@@ -1261,20 +1228,17 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   function mount(category, id, prepared) {
     let page = '';
-    if (category === 'search') {
-      renderSearch(id);
-      page = main.dataset.searchTitle;
-    } else if (category === 'maps' && (!id || sceneIndex.has(String(id))) && campus) {
+    if (category === 'maps' && (!id || sceneIndex.has(String(id))) && campus) {
       const scene = id ? sceneIndex.get(String(id)) : campus;
       mapEdgeColors = JSON.parse(main.querySelector('[data-map-edge-colors]')?.dataset.mapEdgeColors || '{}');
       if (prepared === false) main.innerHTML = notice('無法讀取場景資料，請重新載入頁面。');
       else atlasDetail(scene);
       page = titleOf(scene);
-    } else if (byTopic.has(category) && category !== 'maps' && !defined(id)) {
+    } else if (topicNames.has(category) && !defined(id)) {
       if (category === 'characters') renderRoster();
       else if (category === 'gallery') renderGallery();
       else renderCollection(category);
-      page = byTopic.get(category).name;
+      page = topicNames.get(category);
     } else {
       const record = category === 'maps' ? null : indexes[category]?.get(String(id));
       if (record) {
@@ -1286,7 +1250,8 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
         details[category](record);
         page = titleOf(record);
       } else {
-        main.innerHTML = `${heading(main.dataset.missingTitle)}${notice('可從地圖或上方分類重新查找。')}
+        main.innerHTML = `<header class="page-heading"><h1>${h(main.dataset.missingTitle)}</h1></header>
+          ${notice('可從地圖或上方分類重新查找。')}
           <div class="actions"><a class="button" href="${href('home')}">返回校園</a></div>`;
         page = '找不到資料';
       }
