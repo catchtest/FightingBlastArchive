@@ -900,10 +900,36 @@ body:has(.record-shell) { background: #ece8dc; }
 [data-page-link="gallery"] { --icon-column: 7; }
 [data-page-link="music"] { --icon-column: 8; }
 [data-page-link="save-editor"] { --icon-column: 9; }
-.home-party { margin-block: 28px; overflow-x: auto; }
-.home-party .roster-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
-.home-party .roster-photo { background: transparent; border: 0; padding-inline: 0; }
-.home-party .roster-entry { width: 100%; }
+.home-party { margin-block: 28px; isolation: isolate; overflow: clip; }
+.home-party .roster-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 24px 0;
+  padding-inline: 2%;
+}
+.home-party .roster-entry {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 0;
+}
+.home-party .roster-entry img {
+  /* Allow the artwork to overlap while keeping each link's hit area in its own column. */
+  pointer-events: none;
+  width: 146%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  image-rendering: auto;
+  opacity: .65;
+  transition: opacity .2s ease;
+}
+.home-party .roster-entry:is(:hover, :focus-visible, :active) { z-index: 1; color: var(--rust); }
+.home-party .roster-entry:is(:hover, :focus-visible, :active) img { opacity: 1; }
+@media (max-width: 800px) {
+  .home-party .roster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 4%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-party .roster-entry img { transition: none; }
+}
 .home-introduction { line-height: 1.9; }
 .home-footer {
   max-width: 1200px;
