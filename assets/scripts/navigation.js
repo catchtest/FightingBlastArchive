@@ -1,6 +1,51 @@
-(() => {
-  'use strict';
+'use strict';
 
+window.createSchoolImages = function (spriteData) {
+  const h = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+  const local = value => typeof value === 'string' && value && !/^(?:[A-Za-z][\w+.-]*:|[/\\])|(?:^|[/\\])\.\.(?:[/\\]|$)/.test(value) ? value : '';
+
+  function sheetFor(rect) {
+    const [index, x, y, width, height] = Array.isArray(rect) ? rect : [];
+    const sheet = spriteData.sheets?.[index];
+    if (!sheet || !local(sheet.image) || ![index, x, y, width, height].every(Number.isInteger) ||
+        index < 0 || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+        x + width > sheet.width || y + height > sheet.height) return null;
+    return sheet;
+  }
+
+  function sprite(rect, label = '', scale = 1, lazy = false) {
+    const sheet = sheetFor(rect);
+    if (!sheet) return '';
+    const [, x, y, width, height] = rect;
+    const factor = Number.isFinite(scale) && scale > 0 && scale <= 3 ? scale : 1;
+    const url = new URL(sheet.image, document.baseURI).href.replace(/["\\]/g, '\\$&');
+    const style = [
+      `--sprite-width:${width}px`, `--sprite-height:${height}px`,
+      `--sprite-x:${-x}px`, `--sprite-y:${-y}px`,
+      `--sheet-width:${sheet.width}px`, `--sheet-height:${sheet.height}px`,
+      `--sprite-default-scale:${factor}`,
+      ...(lazy ? [] : [`background-image:url("${url}")`])
+    ].join(';');
+    const deferred = lazy ? ` data-sprite-src="${h(url)}"` : '';
+    return `<span class="pixel-sprite"${label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"'}${deferred} style="${h(style)}"></span>`;
+  }
+
+  function img(src, alt = '', options = '', allowSprite = true) {
+    const safe = local(src);
+    if (!safe) return '';
+    const packed = allowSprite && sprite(spriteData.images?.[safe], alt, 1, options.includes('loading="lazy"'));
+    if (packed) return packed;
+    const loading = /\bloading=/.test(options) ? '' : ' loading="lazy"';
+    const decoding = /\bdecoding=/.test(options) ? '' : ' decoding="async"';
+    return `<img src="${h(safe)}" alt="${h(alt)}"${loading}${decoding} ${options}>`;
+  }
+
+  return { h, local, sheetFor, sprite, img };
+};
+
+(() => {
   const main = document.querySelector('#content');
 
   const deferredMedia = '[data-image-src], [data-sprite-src]';
@@ -56,13 +101,17 @@
   const dataPath = new URL('assets/data/', archiveRoot).pathname;
   const dataTables = {
     'catalog.js': 'ARCHIVE', 'sprite-data.js': 'SCHOOL_SPRITES', 'details.js': 'SCHOOL_DETAILS',
-    'encounters.js': 'SCHOOL_ENCOUNTERS', 'map-tiles.js': 'SCHOOL_MAP_TILES',
-    'map-foregrounds.js': 'SCHOOL_MAP_FOREGROUNDS', 'story-index.js': 'SCHOOL_STORY_INDEX',
+    'maps.js': 'SCHOOL_MAPS', 'story-index.js': 'SCHOOL_STORY_INDEX',
     'save-editor.js': 'SCHOOL_SAVE_DATA'
   };
   window.schoolData = data => {
     const path = new URL(document.currentScript.src).pathname;
     const file = path.startsWith(dataPath) ? path.slice(dataPath.length) : '';
+    if (file === 'sprite-data.js' && data.prefixes) {
+      data.images = Object.fromEntries(data.images.map(([i, name, ...rect]) => [`${data.prefixes[i]}${name}.webp`, rect]));
+      data.sheets = data.sheets.map(([name, width, height]) => ({ image: `assets/images/${name}.webp`, width, height }));
+      delete data.prefixes;
+    }
     if (Object.hasOwn(dataTables, file)) {
       window[dataTables[file]] = data;
       return;
@@ -88,6 +137,7 @@
   base.href = archiveRoot.href;
   history.scrollRestoration = 'manual';
 
+  const storyPositionKey = `school-story-position:${archiveRoot.pathname}`;
   const soundKey = `school-story-music:${archiveRoot.pathname}`;
   const sound = new EventTarget();
   function readSound() {
@@ -218,6 +268,25 @@
     return true;
   }
 
+  function showStoryResume() {
+    const index = main.querySelector('.story-index');
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(storyPositionKey)); } catch { return; }
+    if (!index || !saved || !Number.isInteger(saved.frame) || saved.frame < 0) return;
+    const chapter = [...index.querySelectorAll('.page-index a')]
+      .find(link => new URL(link.href).searchParams.get('id') === saved.chapter);
+    if (!chapter) return;
+    const target = new URL(chapter.href);
+    target.searchParams.set('frame', saved.frame);
+    target.searchParams.set('page', Number.isInteger(saved.page) && saved.page > 0 ? saved.page : 0);
+    if (saved.timeline) target.searchParams.set('timeline', saved.timeline);
+    const resume = document.createElement('a');
+    resume.className = 'button story-resume';
+    resume.href = target.href;
+    resume.textContent = `繼續上次觀看・${chapter.textContent}`;
+    index.querySelector('h1').after(resume);
+  }
+
   function showHomePortrait() {
     const members = main.querySelectorAll('.home-party .roster-entry');
     if (!members.length) return;
@@ -295,12 +364,12 @@
       if (mode !== 'initial') window.scrollTo(0, 0);
       const title = playingStory ? '劇情' : app?.mount(route.section, route.id, prepared);
       if (playingStory) window.renderSchoolStory({
-        main, prepared, close: () => navigateArchive(returnFromStory || href('story'), true)
+        main, prepared, storyPositionKey, close: () => navigateArchive(returnFromStory || href('story'), true)
       });
       if (route.section === 'home') showHomePortrait();
       if (route.section === 'music') window.mountSchoolMusic(main);
       if (route.section === 'save-editor') window.mountSchoolSaveEditor(main, href);
-      if (route.section === 'story' && !playingStory) window.mountSchoolStoryIndex(main);
+      if (route.section === 'story' && !playingStory) showStoryResume();
       document.title = title ? `${title}｜${page.title.split('｜').at(-1)}` : page.title;
       if (mode !== 'initial') {
         const savedScroll = mode === 'pop' || restoreScroll ? scrollPositions.get(target.href) : undefined;
