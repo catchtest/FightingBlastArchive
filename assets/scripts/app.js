@@ -508,17 +508,42 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   function unpackRoute(route) {
     if (!Array.isArray(route)) return route;
-    const [x, y, , points, events, primary, variants = [null]] = route;
+    const [x, y, sourceLayer, points, events, primary, variants = [null]] = route;
     const arrivalRecord = ([target, label, arrival, arrivalLayer, conditions]) => ({ target, label, arrival, arrivalLayer, conditions });
-    return { x, y, points, events, ...arrivalRecord(primary),
+    return { x, y, sourceLayer, points, events, ...arrivalRecord(primary),
       variants: variants.map(option => arrivalRecord(option ?? primary)) };
+  }
+
+  function sameMapEntrance(a, b) {
+    if (a.target !== b.target || a.label !== b.label || a.sourceLayer !== b.sourceLayer ||
+        a.arrivalLayer !== b.arrivalLayer || !a.arrival || !b.arrival) return false;
+    if ([a, b].some(route => list(route.variants).length > 1 || list(route.conditions).length ||
+        list(route.variants?.[0]?.conditions).length)) return false;
+
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const distance = Math.max(Math.abs(dx), Math.abs(dy));
+    if (distance > 4) return false;
+    const [x, y] = a.arrival;
+    if (x === b.arrival[0] && y === b.arrival[1]) {
+      return distance <= 1 || list(a.events).some(event => list(b.events).includes(event));
+    }
+    // A wide crossing can be split into parallel lanes by a gap in the trigger tiles.
+    return (dx === 0 || dy === 0) && x + dx === b.arrival[0] && y + dy === b.arrival[1] &&
+      (list(a.points).length > 1 || list(b.points).length > 1);
   }
 
   function mapRoutes(scene) {
     const [cols, rows] = list(scene.grid);
-    return list(scene.destinations).map(unpackRoute).filter(({ target, x, y }) =>
+    const routes = list(scene.destinations).map(unpackRoute).filter(({ target, x, y }) =>
       target !== scene.id && sceneIndex.get(target)?.image && Number.isFinite(x) && Number.isFinite(y) &&
       x >= 0 && y >= 0 && x < cols && y < rows);
+    const entrances = [];
+    for (const route of routes) {
+      const index = entrances.findIndex(other => sameMapEntrance(route, other));
+      if (index < 0) entrances.push(route);
+      else if (list(route.points).length > list(entrances[index].points).length) entrances[index] = route;
+    }
+    return entrances;
   }
 
   function routeChoices(route) {
@@ -561,12 +586,18 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     });
   }
 
-  function routeMarker(route, index, scene, pickups) {
+  function routeMarker(routes, index, scene, pickups) {
+    const route = routes[index];
     const multi = routeChoices(route).length > 1;
     const label = multi ? `${routeLabel(route)} ▾` : routeLabel(route);
     const [cols, rows] = scene.grid;
     const [x, y] = routeCenter(route, pickups, scene.tile);
-    const attributes = `class="atlas-hotspot" data-atlas-layer="exits" style="left:${x / cols * 100}%;top:${y / rows * 100}%"
+    // Keep distinct paths to the same map clickable when their labels would overlap.
+    const neighbor = routes.filter(other => other !== route && other.target === route.target && other.y === route.y)
+      .sort((a, b) => Math.abs(a.x - route.x) - Math.abs(b.x - route.x))[0];
+    const dx = neighbor ? route.x - neighbor.x : 0;
+    const spacing = dx ? `;--exit-side:${Math.sign(dx)};--exit-half-gap:${Math.abs(dx) * scene.tile[0] / 2}px` : '';
+    const attributes = `class="atlas-hotspot" data-atlas-layer="exits" style="left:${x / cols * 100}%;top:${y / rows * 100}%${spacing}"
       aria-label="${h(multi ? `選擇前往地點，${routeLabel(route)}` : `前往${routeLabel(route)}`)}"`;
     const content = `<span aria-hidden="true">↗</span><span class="atlas-hotspot-label">${h(label)}</span>`;
     return multi ? `<button type="button" ${attributes} data-route-choices="${index}" aria-haspopup="dialog">${content}</button>` :
@@ -824,7 +855,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const npcs = mapNpcs(sceneSpriteNpcs(scene, flags));
     const pickups = sceneObjects(scene, flags);
     const [tileWidth, tileHeight] = list(scene.tile);
-    const html = routes.map((route, index) => routeMarker(route, index, scene, pickups)).join('') +
+    const html = routes.map((_, index) => routeMarker(routes, index, scene, pickups)).join('') +
       npcs.map((npc, index) => npcMarker(scene.id, npc, index, tileWidth, tileHeight)).join('') +
       pickups.map((pickup, index) => pickupMarker(scene.id, pickup, index, tileWidth, tileHeight)).join('') +
       npcs.filter(npc => npc.blocks).map(npc => blockingTile(npc, scene.grid)).join('');
@@ -835,7 +866,13 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
 
   function mapLayerControls() {
     return `<details class="atlas-dropdown atlas-layer-dropdown">
-      <summary class="atlas-dropdown-field" id="atlas-layer-title">圖層 <span class="atlas-dropdown-caret" aria-hidden="true">▾</span></summary>
+      <summary class="atlas-dropdown-field" id="atlas-layer-title">
+        <svg class="inline-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3 2 8l10 5 10-5Z M2 12l10 5 10-5 M2 16l10 5 10-5"/>
+        </svg>
+        圖層 <span class="atlas-dropdown-caret" aria-hidden="true">▾</span>
+      </summary>
       <div class="atlas-dropdown-panel atlas-layer-panel" role="group" aria-labelledby="atlas-layer-title">
         ${mapLayers.map(([id, label]) => `<label><input type="checkbox" value="${id}"${hiddenMapLayers.has(id) ? '' : ' checked'}>
           ${label}${id === 'blocking' ? '<span class="atlas-blocking-key" aria-hidden="true"></span>' : ''}</label>`).join('')}
@@ -894,6 +931,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   }
 
   function bindAtlas(scene, graphic, routes) {
+    const heading = main.querySelector('.atlas-heading');
     const view = main.querySelector('.atlas-viewport');
     view.addEventListener('dragstart', event => event.preventDefault());
     view.addEventListener('selectstart', event => event.preventDefault());
@@ -917,13 +955,24 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const start = scene.id === campus?.id && routes.find(route => route.target === 'GOV1F');
     let zoom = 2;
 
+    // Leave just enough room to center an edge arrival on each scrollable axis.
+    function fitArrival(width, height, visibleHeight) {
+      const halfWidth = width > view.clientWidth + 0.5 ? view.clientWidth / 2 : 0;
+      const halfHeight = height > visibleHeight ? visibleHeight / 2 : 0;
+      const left = width * x / cols, top = height * y / rows;
+      view.style.padding = [halfHeight - top, halfWidth - (width - left),
+        halfHeight - (height - top), halfWidth - left].map(space => `${Math.max(0, space)}px`).join(' ');
+    }
+
     function resize(mode, center) {
       const centerX = center?.[0] ?? (view.scrollLeft + view.clientWidth / 2 - canvas.offsetLeft) / zoom;
       const rect = canvas.getBoundingClientRect();
-      const visibleTop = Math.max(0, rect.top);
-      const visibleBottom = Math.min(window.innerHeight, rect.top + graphic.height * zoom);
+      const viewport = view.getBoundingClientRect();
+      const headingHeight = heading.offsetHeight;
+      const visibleTop = Math.max(headingHeight, viewport.top);
+      const visibleBottom = Math.min(window.innerHeight, viewport.bottom);
       const hasArrival = Number.isFinite(center?.[1]);
-      const screenY = hasArrival ? window.innerHeight / 2 : (visibleTop + visibleBottom) / 2;
+      const screenY = hasArrival ? (headingHeight + window.innerHeight) / 2 : (visibleTop + visibleBottom) / 2;
       const centerY = hasArrival ? center[1] : (screenY - rect.top) / zoom;
       const followY = hasArrival || (!center && window.scrollY > 0 && visibleBottom > visibleTop);
       const widthZoom = view.clientWidth / graphic.width;
@@ -932,7 +981,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       if (mode === 'fit') {
         zoom = Math.max(widthZoom, minimumHeight / graphic.height);
       } else if (mode === 'window') {
-        const spaceBelowHeader = window.innerHeight - (view.getBoundingClientRect().top + window.scrollY) - 2;
+        const spaceBelowHeader = window.innerHeight - (viewport.top + window.scrollY) - 2;
         const availableHeight = Math.max(minimumHeight, spaceBelowHeader);
         zoom = Math.min(widthZoom, availableHeight / graphic.height);
       } else {
@@ -941,6 +990,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       canvas.style.width = `${graphic.width * zoom}px`;
       canvas.style.height = `${graphic.height * zoom}px`;
       canvas.style.setProperty('--atlas-zoom', String(zoom));
+      if (arrival) fitArrival(graphic.width * zoom, graphic.height * zoom, window.innerHeight - headingHeight);
       view.scrollLeft = Math.round(centerX * zoom + canvas.offsetLeft - view.clientWidth / 2);
       if (mode === 'window') {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -953,18 +1003,28 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const initialCenter = initialPoint ? [initialPoint[0] * graphic.tileWidth,
       initialPoint[1] * graphic.tileHeight] : [graphic.width / 2];
     resize(zoomPicker.value, initialCenter);
+    if (arrival) {
+      const marker = document.createElement('span');
+      marker.className = 'atlas-arrival';
+      marker.style.left = `${x / cols * 100}%`;
+      marker.style.top = `${y / rows * 100}%`;
+      marker.addEventListener('animationend', () => marker.remove(), { once: true });
+      canvas.append(marker);
+    }
     zoomPicker.addEventListener('change', () => {
       mapZoom = zoomPicker.value;
       try { sessionStorage.setItem('school-map-zoom', mapZoom); } catch { /* Optional preference storage. */ }
       resize(mapZoom);
     });
-    refreshAtlasWidth = () => { if (['fit', 'window'].includes(zoomPicker.value)) resize(zoomPicker.value); };
+    refreshAtlasWidth = () => { if (arrival || ['fit', 'window'].includes(zoomPicker.value)) resize(zoomPicker.value); };
     let observedWidth = view.clientWidth;
     atlasResizeObserver = new ResizeObserver(() => {
+      view.style.setProperty('--atlas-heading-height', `${heading.offsetHeight}px`);
       if (view.clientWidth === observedWidth) return;
       observedWidth = view.clientWidth;
       refreshAtlasWidth?.();
     });
+    atlasResizeObserver.observe(heading);
     atlasResizeObserver.observe(view);
 
     let drag;
@@ -1012,12 +1072,7 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
   function bindMapDropdown(dropdown) {
     const summary = dropdown.querySelector('summary');
     const panel = dropdown.querySelector('.atlas-dropdown-panel');
-    dropdown.addEventListener('focusout', ({ relatedTarget }) => {
-      // Clicking a checkbox label can focus main before the checkbox receives the click.
-      if (relatedTarget && relatedTarget !== main && !dropdown.contains(relatedTarget)) dropdown.open = false;
-    });
-    dropdown.addEventListener('toggle', () => {
-      if (!dropdown.open) return;
+    function positionPanel() {
       const { top, bottom, right } = summary.getBoundingClientRect();
       const viewportWidth = document.documentElement.clientWidth;
       const below = window.innerHeight - bottom;
@@ -1026,6 +1081,22 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
       panel.style.setProperty('--atlas-panel-height', `${Math.max(64, (above ? top : below) - 12)}px`);
       const left = right - panel.offsetWidth;
       panel.style.translate = `${Math.max(8 - left, 0) - Math.max(right - viewportWidth + 8, 0)}px`;
+    }
+    dropdown.addEventListener('focusout', ({ relatedTarget }) => {
+      // Clicking a checkbox label can focus main before the checkbox receives the click.
+      if (relatedTarget && relatedTarget !== main && !dropdown.contains(relatedTarget)) dropdown.open = false;
+    });
+    dropdown.addEventListener('toggle', () => {
+      if (!dropdown.open) return;
+      positionPanel();
+      // Only track the toolbar moving to or from the top while this panel is open.
+      const events = new AbortController();
+      const { signal } = events;
+      const stop = () => events.abort();
+      dropdown.addEventListener('toggle', stop, { signal });
+      window.addEventListener('archive:navigate', stop, { signal });
+      window.addEventListener('scroll', positionPanel, { signal, passive: true });
+      window.addEventListener('resize', positionPanel, { signal });
     });
     dropdown.addEventListener('keydown', event => {
       if (event.key === 'Escape' && dropdown.open) {
@@ -1109,10 +1180,10 @@ window.createArchiveReader = function ({ main, href, navigateArchive, loadScript
     const hiddenLayers = mapLayers.filter(([id]) => hiddenMapLayers.has(id)).map(([id]) => `data-hide-${id}`).join(' ');
     main.innerHTML = `<article class="atlas" data-scene="${h(scene.id)}" ${hiddenLayers}>
       <header class="atlas-heading">
-        <h1>${h(titleOf(scene))}</h1>
+        <h1>${recordIcon('maps', 24)}${h(titleOf(scene))}</h1>
+        ${mapPicker(scene)}
+        ${periodSelect(periods)}
         <div class="atlas-controls" role="group" aria-label="地圖檢視">
-          ${mapPicker(scene)}
-          ${periodSelect(periods)}
           ${graphic ? `<label><span class="atlas-control-label">縮放</span>
             <select data-map-zoom>
               ${[['1', '1×'], ['2', '2×'], ['3', '3×'], ['fit', '適合寬度'], ['window', '適合視窗']].map(([value, label]) =>
