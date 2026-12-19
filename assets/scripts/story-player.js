@@ -463,10 +463,13 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     return frames.at(-1);
   }
 
-  function spritePoses(actors, clock) {
+  function spritePoses(actors, clock, cameraX, cameraY) {
     return actors.flatMap(([slot, clip, ax, ay, depth, start, loop]) => {
       const [rect, ox, oy] = spriteFrame(clip, clock - start, loop);
-      return rect ? [{ slot, rect, x: ax + ox, y: ay + oy, depth }] : [];
+      if (!rect) return [];
+      // Only scripted animations and movie frames use (0, 0) as a screen anchor.
+      const fixed = (slot >= 1000 && slot < 2000 || slot === 3000) && ax === 0 && ay === 0;
+      return [{ slot, rect, x: (fixed ? cameraX : ax) + ox, y: (fixed ? cameraY : ay) + oy, depth }];
     });
   }
 
@@ -627,7 +630,7 @@ window.renderSchoolStory = function ({ main, close, prepared }) {
     const [red, green, blue, opacity] = from[4].slice(0, 4).map((channel, axis) => blend(channel, to[4][axis], fraction));
     const lightDepth = from[4][4] ?? to[4][4] ?? Infinity;
     const lightColor = opacity > 0 ? `rgb(${red}% ${green}% ${blue}% / ${opacity / 16})` : '';
-    const poses = spritePoses(actors, clock);
+    const poses = spritePoses(actors, clock, x, y);
     const tiles = visibleForeground(window.schoolForegroundTiles(from[0], path), x, y, x + width, y + height);
     if (location.protocol !== 'file:' && tiles.some(tile => tile[1])) {
       paintMixedScene(tiles, poses, x, y, lightDepth, lightColor);
