@@ -82,7 +82,7 @@
 但傳聞這位聰慧優秀的女學生，卻有某種怪異的能力─那是在她接觸到鞭類的物品時，會一反常態的發揮出驚人的鬥氣與攻擊力，個性與表現更是與平時判若兩人。這種雙重個性，連她自己都沒有辦法控制。`};function Mt(t){const n=D.get(String(t.combat??t.enemy)),e=t.image||t.portrait,i=p(p(t.actions).length?t.actions:n?.actions),s=p(t.growth?.stats).map(g=>y(g.name,l(Nt(g.minimum,g.maximum)))),r=Object.entries(t.initialEquipment||{}).map(([g,$])=>`<div class="stat-chip"><dt>${l(g)}</dt><dd>${L($)}</dd></div>`),a=p(t.learnedSkills).flatMap(g=>{const $=J.get(String(g.id));return $?[[f("skills",$.id,$.name),l($.fields?.必殺技屬性||"—"),l(V($.fields?.威力)),l($.targetLabel||"—"),q(g.sources)]]:[]}),o=n?.fields?.性別||t.fields?.性別||t.fields?.姓別||"",c=At[t.id]||t.description||t.fields?.人物說明,m=c?`<div class="person-introduction"><p class="record-note">${l(c)}</p></div>`:"",d=z.has(String(t.enemy));h.innerHTML=`<article class="record-shell record-shell--person binder-paper">${A("characters","主要角色")}
       ${H(t.name,{gender:o})}
       <div class="person-overview">${m}
-        ${w(`assets/images/party/${encodeURIComponent(t.id)}.png`,`${t.name}全身圖`,'class="person-art" loading="eager"')}
+        ${w(`assets/images/party/${encodeURIComponent(t.id)}.webp`,`${t.name}全身圖`,'class="person-art" loading="eager"')}
       </div>
       ${st("升級成長",s)}
       ${st("初始裝備",r)}
