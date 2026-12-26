@@ -17,11 +17,11 @@
           <figcaption>${c(s)}<small>${String(d+1).padStart(2,"0")}</small></figcaption></figure>
         ${n?"</a>":"</div>"}</li>`).join("")}</ul></section>`}).join("")}function Zt(t,e,s){const o=t.querySelector("input"),n=[...t.querySelectorAll("select")];function a(){const r=xe(o.value),i=ze(e).filter(([l,d])=>r.every(u=>d.includes(u))&&n.every(u=>!u.value||String(Xt(l,u.dataset.facet))===u.value||u.dataset.facet==="userSide"&&l.userSide==="雙方共用"&&["我方技能","敵人技能"].includes(u.value))).map(([l])=>l);s(i)}return t.addEventListener("submit",r=>r.preventDefault()),t.addEventListener("input",a),a(),a}function We(){f.innerHTML=`<article class="collection-paper binder-paper">
       <div class="collection-toolbar"><h1 class="collection-title">${c(Y.get("gallery"))}</h1>
-        <form class="album-form filters" role="search"><label><span class="visually-hidden">搜尋角色</span><input type="search" placeholder="搜尋角色"></label></form>
+        <form class="album-form filters" role="search"><label><span class="visually-hidden">搜尋角色</span><input type="search" aria-keyshortcuts="/" placeholder="搜尋角色"></label></form>
       </div><div class="album-results"></div></article>`;const t=f.querySelector(".album-results");Zt(f.querySelector(".album-form"),"gallery",e=>{t.innerHTML=e.length?De(e):_("找不到符合條件的角色。")})}function Be(t){const e=Y.get(t),s=Dt[t];let o=Re(t);const n=p(_e[t]).map(({key:d,title:u,options:g})=>{const m=g||[...new Set(s.map(y=>Xt(y,d)).filter(H))];return m.length>1?`<label>${c(u)}<select data-facet="${c(d)}"><option value="">全部</option>${m.map(y=>`<option value="${c(y)}">${c(d==="userSide"?ft(y):y)}</option>`).join("")}</select></label>`:""}).join("");f.innerHTML=`<article class="collection-paper binder-paper"><div class="collection-toolbar">
         <h1 class="collection-title">${c(e)}</h1>
         <form class="collection-form filters" aria-label="篩選圖鑑">
-          <label class="filter-query"><span class="visually-hidden">搜尋${c(e)}</span><input type="search" placeholder="搜尋${c(e)}"></label>
+          <label class="filter-query"><span class="visually-hidden">搜尋${c(e)}</span><input type="search" aria-keyshortcuts="/" placeholder="搜尋${c(e)}"></label>
           ${n}
         </form>
         ${t!=="skills"?`<div class="view-switch" role="group" aria-label="顯示方式">
