@@ -1,0 +1,51 @@
+name: Deploy website to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.[mM][dD]'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Prepare website files
+        shell: bash
+        run: |
+          mkdir _site
+          git archive --format=tar HEAD -- . ':(exclude).*' ':(exclude,icase)*.md' | tar -x -C _site
+          test -s _site/index.html
+          test -s _site/google2bb38367b58a7b42.html
+          if [[ -f _site/scripts/site.js ]] && grep -Fq 'shared-cache.js' _site/scripts/site.js; then
+            test -s _site/shared-cache.js
+          fi
+          invalid=$(find _site \( -type l -o -iname '*.md' -o -name '.github' -o -name '*ArchiveBuilder' \) -print -quit)
+          if [[ -n "$invalid" ]]; then
+            echo "Unexpected Pages content: $invalid" >&2
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
